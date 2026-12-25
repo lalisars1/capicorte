@@ -57,6 +57,7 @@ import {
 	UpsertEffectParamKeyframeCommand,
 	RemoveEffectParamKeyframeCommand,
 	ToggleSourceAudioSeparationCommand,
+	ConvertVideoToAudioCommand,
 } from "@/commands/timeline";
 import type { InsertElementParams } from "@/commands/timeline/element/insert-element";
 import type {
@@ -269,6 +270,17 @@ export class TimelineManager {
 			trackId,
 			elementId,
 		});
+		this.editor.command.execute({ command });
+	}
+
+	convertVideoToAudio({
+		trackId,
+		elementId,
+	}: {
+		trackId: string;
+		elementId: string;
+	}): void {
+		const command = new ConvertVideoToAudioCommand({ trackId, elementId });
 		this.editor.command.execute({ command });
 	}
 

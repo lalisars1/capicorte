@@ -625,31 +625,38 @@ describe("resolveTrackPlacement", () => {
 		});
 	});
 
-	test("existingTrack on main video includes adjustedStartTime when start snaps", () => {
-		const tracks = buildSceneTracks({
-			main: buildTrack({
-				id: "video-main",
-				type: "video",
-				elements: [
-					buildElement({ id: "a", type: "video", startTime: 5, duration: 5 }),
-				],
-			}),
-		});
-
-		expect(
+	test("only the first clip of the main track is pulled to the start", () => {
+		const place = (tracks: SceneTracks) =>
 			resolveTrackPlacement({
 				tracks,
 				elementType: "video",
 				timeSpans: [buildTimeSpan({ startTime: 2, duration: 2 })],
 				strategy: { type: "explicit", trackId: "video-main" },
-			}),
-		).toEqual({
+			});
+
+		const expected = {
 			kind: "existingTrack",
 			trackId: "video-main",
 			trackIndex: 0,
 			trackType: "video",
-			adjustedStartTime: 0,
+		} as const;
+		expect(place(buildSceneTracks({}))).toEqual({
+			...expected,
+			adjustedStartTime: ZERO_MEDIA_TIME,
 		});
+		expect(
+			place(
+				buildSceneTracks({
+					main: buildTrack({
+						id: "video-main",
+						type: "video",
+						elements: [
+							buildElement({ id: "a", type: "video", startTime: 5, duration: 5 }),
+						],
+					}),
+				}),
+			),
+		).toEqual(expected);
 	});
 
 	test("preferIndex uses vertical drag direction when hovered track is incompatible", () => {

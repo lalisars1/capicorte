@@ -8,12 +8,13 @@ import { useEditor } from "@/editor/use-editor";
 import { DEFAULT_LOGO_URL } from "@/site/brand";
 import { cn } from "@/utils/ui";
 
-/** The part of Tauri's window API that the title bar uses. */
+/** The part of Tauri's window API that the app uses. */
 interface AppWindow {
 	minimize(): Promise<void>;
 	toggleMaximize(): Promise<void>;
 	close(): Promise<void>;
 	isMaximized(): Promise<boolean>;
+	setFullscreen(isFullscreen: boolean): Promise<void>;
 	onResized(handler: () => void): Promise<() => void>;
 	onCloseRequested(handler: () => Promise<void>): Promise<() => void>;
 }

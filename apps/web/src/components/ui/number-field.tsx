@@ -159,9 +159,10 @@ function NumberField({
 
 	const { containerRef: wrapperRef } = useFocusLock<HTMLDivElement>({
 		isActive: isInputFocused,
-		onDismiss: () => inputRef.current?.blur(),
-		cursor: "text",
-		allowSelector: "input, textarea, [contenteditable]",
+		onDismiss: () => {
+			inputRef.current?.blur();
+			setIsInputFocused(false);
+		},
 	});
 
 	const handleIconPointerDown = (event: React.PointerEvent) => {

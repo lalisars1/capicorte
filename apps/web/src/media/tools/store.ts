@@ -6,10 +6,12 @@ import type { MediaAsset } from "@/media/types";
 import { DEFAULT_NEW_ELEMENT_DURATION } from "@/timeline/creation";
 import { buildElementFromMedia } from "@/timeline/element-utils";
 import { mediaTimeFromSeconds } from "@/wasm";
+import type { ElementRef } from "@/timeline/types";
 import { extractAudioFile } from "./audio-files";
+import { autoCropImage } from "./crop-image";
 
 export type MediaTool =
-	| { kind: "crop"; asset: MediaAsset }
+	| { kind: "crop"; asset: MediaAsset; clip?: ElementRef }
 	| { kind: "enhance"; asset: MediaAsset }
 	| { kind: "record" };
 
@@ -61,6 +63,45 @@ export function addAssetToTimeline({
 			startTime: editor.playback.getCurrentTime(),
 		}),
 		placement: { mode: "auto" },
+	});
+}
+
+/** The clip keeps its place and settings and shows another file. */
+export function replaceClipMedia({
+	editor,
+	clip,
+	asset,
+}: {
+	editor: EditorCore;
+	clip: ElementRef;
+	asset: MediaAsset;
+}): void {
+	editor.timeline.updateElements({
+		updates: [{ ...clip, patch: { mediaId: asset.id, name: asset.name } }],
+	});
+}
+
+export function autoCropAsset({
+	editor,
+	asset,
+	clip,
+}: {
+	editor: EditorCore;
+	asset: MediaAsset;
+	clip?: ElementRef;
+}): void {
+	const run = async () => {
+		const file = await autoCropImage({ asset });
+		if (!file) return "Esta foto já está bem enquadrada";
+		const added = await addFileToProject({ editor, file });
+		if (!clip) return `${added.name} foi para os seus arquivos`;
+		replaceClipMedia({ editor, clip, asset: added });
+		return "Foto cortada. Ctrl+Z desfaz";
+	};
+	toast.promise(run(), {
+		loading: `Cortando ${asset.name}...`,
+		success: (message) => message,
+		error: "Não foi possível cortar a foto",
 	});
 }
 

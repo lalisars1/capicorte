@@ -30,7 +30,13 @@ import { cn } from "@/utils/ui";
 import { dimensionToAspectRatio } from "@/utils/geometry";
 import { formatNumberForDisplay } from "@/utils/math";
 import { OcSquarePlusIcon } from "@/components/icons";
-import type { TCanvasSize } from "@/project/types";
+import {
+	clampCanvasDimension,
+	getShortSide,
+	hasSameProportion,
+	RESOLUTION_PRESETS,
+} from "@/canvas/resolution";
+import { useCanvasSize } from "@/canvas/use-canvas-size";
 
 type SettingsView = "project-info" | "background";
 
@@ -45,16 +51,6 @@ const PRESET_LABELS: Record<string, string> = {
 	"4:3": "4:3",
 };
 
-function areCanvasSizesEqual({
-	left,
-	right,
-}: {
-	left: TCanvasSize;
-	right: TCanvasSize;
-}) {
-	return left.width === right.width && left.height === right.height;
-}
-
 function formatCanvasDimension({ value }: { value: number }) {
 	return formatNumberForDisplay({ value, maxFractionDigits: 0 });
 }
@@ -66,8 +62,7 @@ function parseCanvasDimension({ input }: { input: string }): number | null {
 	const parsed = Number(trimmed);
 	if (!Number.isFinite(parsed)) return null;
 
-	const rounded = Math.round(parsed);
-	return rounded > 0 ? rounded : null;
+	return parsed > 0 ? clampCanvasDimension(parsed) : null;
 }
 
 function useCanvasDimensionDraft({
@@ -101,10 +96,15 @@ export function SettingsView() {
 	const editor = useEditor();
 	const activeProject = useEditor((e) => e.project.getActive());
 	const { canvasPresets } = useEditorStore();
-	const currentCanvasSize = activeProject.settings.canvasSize;
-	const canvasSizeMode = activeProject.settings.canvasSizeMode ?? "preset";
-	const lastCustomCanvasSize =
-		activeProject.settings.lastCustomCanvasSize ?? null;
+	const {
+		canvasSize: currentCanvasSize,
+		mode: canvasSizeMode,
+		lastCustomCanvasSize,
+		setCustomSize,
+		setResolution,
+		setProportion,
+	} = useCanvasSize();
+	const shortSide = getShortSide(currentCanvasSize);
 
 	const presetItems = canvasPresets.map((preset, index) => {
 		const ratio = dimensionToAspectRatio(preset);
@@ -116,94 +116,26 @@ export function SettingsView() {
 		};
 	});
 
-	const selectedPresetId = canvasSizeMode === "preset"
-		? (presetItems.find((preset) =>
-				areCanvasSizesEqual({
-					left: preset.canvasSize,
-					right: currentCanvasSize,
-				}),
-			)?.id ?? null)
-		: null;
-
-	const updateCustomCanvasSize = ({
-		canvasSize,
-	}: {
-		canvasSize: TCanvasSize;
-	}) => {
-		const shouldUpdateCanvasSize = !areCanvasSizesEqual({
-			left: canvasSize,
-			right: currentCanvasSize,
-		});
-		const shouldUpdateLastCustomCanvasSize =
-			lastCustomCanvasSize === null ||
-			!areCanvasSizesEqual({
-				left: canvasSize,
-				right: lastCustomCanvasSize,
-			});
-		const shouldUpdateCanvasSizeMode = canvasSizeMode !== "custom";
-
-		if (
-			!shouldUpdateCanvasSize &&
-			!shouldUpdateLastCustomCanvasSize &&
-			!shouldUpdateCanvasSizeMode
-		) {
-			return;
-		}
-
-		editor.project.updateSettings({
-			settings: {
-				...(shouldUpdateCanvasSize ? { canvasSize } : {}),
-				...(shouldUpdateCanvasSizeMode
-					? { canvasSizeMode: "custom" as const }
-					: {}),
-				lastCustomCanvasSize: canvasSize,
-			},
-		});
-	};
-
-	const selectPresetCanvasSize = ({
-		canvasSize,
-	}: {
-		canvasSize: TCanvasSize;
-	}) => {
-		const shouldUpdateCanvasSize = !areCanvasSizesEqual({
-			left: canvasSize,
-			right: currentCanvasSize,
-		});
-		const shouldUpdateCanvasSizeMode = canvasSizeMode !== "preset";
-
-		if (!shouldUpdateCanvasSize && !shouldUpdateCanvasSizeMode) return;
-
-		editor.project.updateSettings({
-			settings: {
-				...(shouldUpdateCanvasSize ? { canvasSize } : {}),
-				...(shouldUpdateCanvasSizeMode
-					? { canvasSizeMode: "preset" as const }
-					: {}),
-			},
-		});
-	};
-
-	const selectCustomCanvasSize = () => {
-		updateCustomCanvasSize({
-			canvasSize: lastCustomCanvasSize ?? currentCanvasSize,
-		});
-	};
+	const selectedPresetId =
+		canvasSizeMode === "preset"
+			? (presetItems.find((preset) =>
+					hasSameProportion({
+						left: preset.canvasSize,
+						right: currentCanvasSize,
+					}),
+				)?.id ?? null)
+			: null;
 
 	const widthDraft = useCanvasDimensionDraft({
 		value: currentCanvasSize.width,
 		onCommit: (width) =>
-			updateCustomCanvasSize({
-				canvasSize: { width, height: currentCanvasSize.height },
-			}),
+			setCustomSize({ width, height: currentCanvasSize.height }),
 	});
 
 	const heightDraft = useCanvasDimensionDraft({
 		value: currentCanvasSize.height,
 		onCommit: (height) =>
-			updateCustomCanvasSize({
-				canvasSize: { width: currentCanvasSize.width, height },
-			}),
+			setCustomSize({ width: currentCanvasSize.width, height }),
 	});
 
 	const isCustomSelected = canvasSizeMode === "custom";
@@ -261,6 +193,29 @@ export function SettingsView() {
 							</Select>
 						</SectionHeader>
 					</Section>
+					<Section showTopBorder={false}>
+						<SectionHeader className="justify-between">
+							<SectionTitle className="flex-1">Resolução</SectionTitle>
+							<Select
+								value={String(shortSide)}
+								onValueChange={(value) => setResolution(Number(value))}
+							>
+								<SelectTrigger className="bg-transparent border-none p-1 h-auto tabular-nums">
+									{currentCanvasSize.width} × {currentCanvasSize.height}
+								</SelectTrigger>
+								<SelectContent>
+									{RESOLUTION_PRESETS.map((preset) => (
+										<SelectItem
+											key={preset.shortSide}
+											value={String(preset.shortSide)}
+										>
+											{preset.label}
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+						</SectionHeader>
+					</Section>
 					<Section
 						showTopBorder={false}
 						collapsible
@@ -276,11 +231,7 @@ export function SettingsView() {
 									label={preset.label}
 									previewIcon={<AspectRatioPreview ratio={preset.ratio} />}
 									isSelected={selectedPresetId === preset.id}
-									onClick={() => {
-										selectPresetCanvasSize({
-											canvasSize: preset.canvasSize,
-										});
-									}}
+									onClick={() => setProportion(preset.canvasSize)}
 								/>
 							))}
 							<div className="pb-2">
@@ -289,7 +240,9 @@ export function SettingsView() {
 									label="Personalizada"
 									previewIcon={<OcSquarePlusIcon />}
 									isSelected={isCustomSelected}
-									onClick={selectCustomCanvasSize}
+									onClick={() =>
+										setCustomSize(lastCustomCanvasSize ?? currentCanvasSize)
+									}
 									uiOptions={
 										<div className=" flex items-center gap-2 text-foreground">
 											<NumberField
@@ -335,15 +288,15 @@ function AspectRatioItem({
 	uiOptions?: React.ReactNode;
 }) {
 	return (
-		<Button
-			variant={isSelected ? "secondary" : "ghost"}
-			className={cn(
-				"px-2 py-0 flex flex-col h-fit w-full",
-				!isSelected && "border border-transparent opacity-75!",
-			)}
-			onClick={onClick}
-		>
-			<div className="w-full flex justify-between items-center h-8">
+		<div className={cn("rounded-md", isSelected && uiOptions && "bg-secondary")}>
+			<Button
+				variant={isSelected ? "secondary" : "ghost"}
+				className={cn(
+					"px-2 py-0 flex justify-between h-8 w-full",
+					!isSelected && "border border-transparent opacity-75!",
+				)}
+				onClick={onClick}
+			>
 				<div className="flex-1 flex items-center gap-2">
 					<div className="flex items-center justify-center size-5">
 						{previewIcon}
@@ -353,11 +306,11 @@ function AspectRatioItem({
 				<div>
 					{isSelected && <HugeiconsIcon icon={Tick02Icon} className="size-4" />}
 				</div>
-			</div>
+			</Button>
 			{uiOptions && isSelected && (
-				<div className="w-full pb-2">{uiOptions}</div>
+				<div className="w-full px-2 pt-1 pb-2">{uiOptions}</div>
 			)}
-		</Button>
+		</div>
 	);
 }
 

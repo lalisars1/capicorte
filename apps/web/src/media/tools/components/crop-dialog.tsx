@@ -15,8 +15,10 @@ import {
 import { useEditor } from "@/editor/use-editor";
 import type { MediaAsset } from "@/media/types";
 import { cn } from "@/utils/ui";
-import { type CropRect, findAutoCrop, FULL_CROP } from "../auto-crop";
-import { addFileToProject } from "../store";
+import type { ElementRef } from "@/timeline/types";
+import { type CropRect, FULL_CROP } from "../auto-crop";
+import { findImageCrop, renderCrop } from "../crop-image";
+import { addFileToProject, replaceClipMedia } from "../store";
 
 const ASPECTS: { label: string; value: number | null }[] = [
 	{ label: "Livre", value: null },
@@ -28,7 +30,6 @@ const ASPECTS: { label: string; value: number | null }[] = [
 ];
 
 const MIN_SIZE = 0.05;
-const ANALYSIS_SIZE = 160;
 
 /** -1 is the left or top side, 1 the right or bottom one, 0 leaves it alone. */
 interface Handle {
@@ -92,47 +93,14 @@ function resizeCrop({
 	};
 }
 
-async function renderCrop({
-	asset,
-	crop,
-}: {
-	asset: MediaAsset;
-	crop: CropRect;
-}): Promise<File> {
-	const image = await createImageBitmap(asset.file);
-	const width = Math.max(1, Math.round(crop.width * image.width));
-	const height = Math.max(1, Math.round(crop.height * image.height));
-	const canvas = new OffscreenCanvas(width, height);
-	canvas
-		.getContext("2d")
-		?.drawImage(
-			image,
-			Math.round(crop.x * image.width),
-			Math.round(crop.y * image.height),
-			width,
-			height,
-			0,
-			0,
-			width,
-			height,
-		);
-	image.close();
-	const isJpeg = asset.file.type === "image/jpeg";
-	const blob = await canvas.convertToBlob({
-		type: isJpeg ? "image/jpeg" : "image/png",
-		quality: 0.95,
-	});
-	const baseName = asset.name.replace(/\.[^.]+$/, "");
-	return new File([blob], `${baseName} (cortada).${isJpeg ? "jpg" : "png"}`, {
-		type: blob.type,
-	});
-}
-
 export function CropDialogContent({
 	asset,
+	clip,
 	onClose,
 }: {
 	asset: MediaAsset;
+	/** When set, this clip shows the cropped image afterwards. */
+	clip?: ElementRef;
 	onClose: () => void;
 }) {
 	const editor = useEditor();
@@ -155,17 +123,8 @@ export function CropDialogContent({
 	const handleAuto = () => {
 		const image = imageRef.current;
 		if (!image || !size) return;
-		const scale = Math.min(1, ANALYSIS_SIZE / Math.max(size.width, size.height));
-		const width = Math.max(1, Math.round(size.width * scale));
-		const height = Math.max(1, Math.round(size.height * scale));
-		const context = new OffscreenCanvas(width, height).getContext("2d");
-		if (!context) return;
-		// Transparent areas count as background
-		context.fillStyle = "#fff";
-		context.fillRect(0, 0, width, height);
-		context.drawImage(image, 0, 0, width, height);
-		const pixels = context.getImageData(0, 0, width, height);
-		setCrop(findAutoCrop({ pixels, aspect }));
+		const found = findImageCrop({ image, size, aspect });
+		if (found) setCrop(found);
 	};
 
 	const startDrag = ({
@@ -209,7 +168,8 @@ export function CropDialogContent({
 		try {
 			const file = await renderCrop({ asset, crop });
 			const added = await addFileToProject({ editor, file });
-			toast.success(`${added.name} foi para os seus arquivos`);
+			if (clip) replaceClipMedia({ editor, clip, asset: added });
+			else toast.success(`${added.name} foi para os seus arquivos`);
 			onClose();
 		} catch (error) {
 			toast.error("Não foi possível cortar a imagem", {

@@ -42,6 +42,7 @@ import type {
 } from "@/timeline";
 import type { MediaAsset } from "@/media/types";
 import { mediaSupportsAudio } from "@/media/media-utils";
+import { useClipTools } from "@/media/tools/use-clip-tools";
 import {
 	canToggleSourceAudio,
 	getSourceAudioActionLabel,
@@ -247,6 +248,11 @@ export function TimelineElement({
 	}
 
 	const hasAudio = mediaSupportsAudio({ media: mediaAsset });
+	const clipTools = useClipTools({
+		trackId: track.id,
+		element,
+		asset: mediaAsset,
+	});
 
 	const isCurrentElementSelected = selectedElements.some(
 		(selected) =>
@@ -378,6 +384,8 @@ export function TimelineElement({
 				<ContextMenuTrigger asChild>
 					<div
 						className="absolute top-0 select-none"
+						// A native drag of the sticker image would swallow the mouse
+						onDragStart={(event) => event.preventDefault()}
 						style={{
 							left: `${elementLeft}px`,
 							width: `${elementWidth}px`,
@@ -462,6 +470,19 @@ export function TimelineElement({
 							{sourceAudioLabel}
 						</ContextMenuItem>
 					)}
+					{selectedElements.length <= 1 &&
+						clipTools.map(({ label, icon: Icon, run }) => (
+							<ContextMenuItem
+								key={label}
+								icon={<Icon />}
+								onClick={(event: React.MouseEvent) => {
+									event.stopPropagation();
+									run();
+								}}
+							>
+								{label}
+							</ContextMenuItem>
+						))}
 					{canElementBeHidden(element) && (
 						<VisibilityMenuItem
 							element={element}

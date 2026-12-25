@@ -4,6 +4,9 @@ import { incrementCounter } from "@/diagnostics/render-perf";
 import type { AnyBaseNode } from "../nodes/base-node";
 import type { CanvasRenderer } from "../canvas-renderer";
 import { createCanvasSurface } from "../canvas-utils";
+import { identityKey, withCanvasEffects } from "../canvas-effects";
+import { effectsRegistry } from "@/effects";
+import type { CanvasEffectInstance } from "@/effects/types";
 import { BlurBackgroundNode } from "../nodes/blur-background-node";
 import { ColorNode } from "../nodes/color-node";
 import { EffectLayerNode } from "../nodes/effect-layer-node";
@@ -121,13 +124,22 @@ async function collectNode({
 	}
 
 	if (node instanceof EffectLayerNode) {
-		if (!node.resolved || node.resolved.passes.length === 0) {
+		if (!node.resolved) {
 			return;
 		}
-		items.push({
-			type: "sceneEffect",
-			effectPassGroups: [node.resolved.passes],
-		});
+		const { passes, canvasEffect } = node.resolved;
+		if (canvasEffect) {
+			applySceneCanvasEffect({
+				effect: canvasEffect,
+				renderer,
+				path,
+				items,
+				textures,
+			});
+		}
+		if (passes.length > 0) {
+			items.push({ type: "sceneEffect", effectPassGroups: [passes] });
+		}
 		return;
 	}
 
@@ -172,7 +184,7 @@ async function collectNode({
 			transform: fullCanvasTransform(renderer),
 			opacity: 1,
 			blendMode: "normal",
-			effectPassGroups: [passes],
+			effectPassGroups: passes.length > 0 ? [passes] : [],
 			mask: null,
 		});
 		return;
@@ -240,13 +252,19 @@ async function collectVisualSourceNode({
 			: (node.resolved as ResolvedVisualSourceNodeState).sourceHeight;
 
 	const textureId = `${path}:source`;
-	textures.set(textureId, {
-		kind: "external",
-		id: textureId,
-		source,
-		width: sourceWidth,
-		height: sourceHeight,
-	});
+	textures.set(
+		textureId,
+		withCanvasEffects({
+			texture: {
+				kind: "external",
+				id: textureId,
+				source,
+				width: sourceWidth,
+				height: sourceHeight,
+			},
+			effects: node.resolved.canvasEffects,
+		}),
+	);
 
 	const transform = computeVisualTransform({
 		renderer,
@@ -303,16 +321,22 @@ function collectTextNode({
 		params: node.params,
 		resolved: node.resolved,
 	})}`;
-	textures.set(textureId, {
-		kind: "rendered",
-		id: textureId,
-		contentHash,
-		width,
-		height,
-		draw: (ctx) => {
-			renderTextToContext({ node, ctx });
-		},
-	});
+	textures.set(
+		textureId,
+		withCanvasEffects({
+			texture: {
+				kind: "rendered",
+				id: textureId,
+				contentHash,
+				width,
+				height,
+				draw: (ctx) => {
+					renderTextToContext({ node, ctx });
+				},
+			},
+			effects: node.resolved.canvasEffects,
+		}),
+	);
 	items.push({
 		type: "layer",
 		textureId,
@@ -564,18 +588,61 @@ function transformHash(transform: QuadTransformDescriptor): string {
 	return `${transform.centerX}:${transform.centerY}:${transform.width}:${transform.height}:${transform.rotationDegrees}:${transform.flipX ? 1 : 0}:${transform.flipY ? 1 : 0}`;
 }
 
-// Stable identity key for CanvasImageSource. Using a WeakMap → counter keeps
-// hash string length bounded and avoids holding sources alive.
-const identityKeys = new WeakMap<object, number>();
-let nextIdentity = 1;
-function identityKey(source: CanvasImageSource): string {
-	if (typeof source === "object" && source !== null) {
-		let key = identityKeys.get(source);
-		if (key === undefined) {
-			key = nextIdentity++;
-			identityKeys.set(source, key);
+/**
+ * The GPU only blurs whole scenes. Other scene effects change every layer
+ * below them, and what they draw on top becomes a layer of its own.
+ */
+function applySceneCanvasEffect({
+	effect,
+	renderer,
+	path,
+	items,
+	textures,
+}: {
+	effect: CanvasEffectInstance;
+	renderer: CanvasRenderer;
+	path: string;
+	items: FrameItemDescriptor[];
+	textures: Map<string, TextureUploadDescriptor>;
+}) {
+	const definition = effectsRegistry.get(effect.type).canvas;
+	if (!definition) return;
+
+	if (definition.filter || definition.pixelSize) {
+		for (const item of items) {
+			if (item.type !== "layer") continue;
+			const texture = textures.get(item.textureId);
+			if (!texture) continue;
+			textures.set(
+				item.textureId,
+				withCanvasEffects({ texture, effects: [effect], hasOverlay: false }),
+			);
 		}
-		return `@${key}`;
 	}
-	return "@?";
+
+	const { overlay } = definition;
+	if (!overlay) return;
+	const textureId = `${path}:effect-overlay`;
+	const { width, height } = renderer;
+	textures.set(textureId, {
+		kind: "rendered",
+		id: textureId,
+		contentHash: `overlay:${width}x${height}:${JSON.stringify(effect)}`,
+		width,
+		height,
+		draw: (ctx) => {
+			ctx.save();
+			overlay({ ctx, effectParams: effect.params, width, height });
+			ctx.restore();
+		},
+	});
+	items.push({
+		type: "layer",
+		textureId,
+		transform: fullCanvasTransform(renderer),
+		opacity: 1,
+		blendMode: "normal",
+		effectPassGroups: [],
+		mask: null,
+	});
 }

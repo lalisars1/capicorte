@@ -1,10 +1,13 @@
+import { rescaleScenes } from "@/canvas/rescale-scenes";
 import { Command, type CommandResult } from "@/commands/base-command";
 import { EditorCore } from "@/core";
 import type { TProject, TProjectSettings } from "@/project/types";
+import type { TScene } from "@/timeline/types";
 
 export class UpdateProjectSettingsCommand extends Command {
 	private savedSettings: TProjectSettings | null = null;
 	private savedUpdatedAt: Date | null = null;
+	private savedScenes: TScene[] | null = null;
 
 	constructor(private updates: Partial<TProjectSettings>) {
 		super();
@@ -25,6 +28,18 @@ export class UpdateProjectSettingsCommand extends Command {
 		};
 
 		editor.project.setActiveProject({ project: updatedProject });
+
+		const from = this.savedSettings.canvasSize;
+		const to = updatedProject.settings.canvasSize;
+		const scenes = editor.scenes.getScenes();
+		if (
+			scenes.length > 0 &&
+			(from.width !== to.width || from.height !== to.height)
+		) {
+			this.savedScenes = scenes;
+			editor.timeline.discardPreview();
+			editor.scenes.setScenes({ scenes: rescaleScenes({ scenes, from, to }) });
+		}
 		editor.save.markDirty();
 	}
 
@@ -41,6 +56,10 @@ export class UpdateProjectSettingsCommand extends Command {
 		};
 
 		editor.project.setActiveProject({ project: updatedProject });
+		if (this.savedScenes) {
+			editor.scenes.setScenes({ scenes: this.savedScenes });
+			this.savedScenes = null;
+		}
 		editor.save.markDirty();
 	}
 }

@@ -6,7 +6,11 @@ import {
 	intensityToSigma,
 } from "@/effects/definitions/blur";
 import { effectsRegistry, resolveEffectPasses } from "@/effects";
-import type { Effect, EffectPass } from "@/effects/types";
+import type {
+	CanvasEffectInstance,
+	Effect,
+	EffectPass,
+} from "@/effects/types";
 import { getSourceTimeAtClipTime } from "@/retime";
 import {
 	DEFAULT_GRAPHIC_SOURCE_SIZE,
@@ -96,7 +100,7 @@ async function resolveNode({
 	);
 }
 
-function resolveEffectPassGroups({
+function resolveEffects({
 	effects,
 	animations,
 	localTime,
@@ -108,24 +112,31 @@ function resolveEffectPassGroups({
 	localTime: number;
 	width: number;
 	height: number;
-}): EffectPass[][] {
-	return (effects ?? [])
-		.filter((effect) => effect.enabled)
-		.map((effect) => {
-			const resolvedParams = resolveEffectParamsAtTime({
-				effectId: effect.id,
-				params: effect.params,
-				animations,
-				localTime,
-			});
-			const definition = effectsRegistry.get(effect.type);
-			return resolveEffectPasses({
-				definition,
-				effectParams: resolvedParams,
-				width,
-				height,
-			});
+}): Pick<ResolvedVisualNodeState, "effectPasses" | "canvasEffects"> {
+	const effectPasses: EffectPass[][] = [];
+	const canvasEffects: CanvasEffectInstance[] = [];
+	for (const effect of effects ?? []) {
+		if (!effect.enabled) continue;
+		const definition = effectsRegistry.get(effect.type);
+		const effectParams = resolveEffectParamsAtTime({
+			effectId: effect.id,
+			params: effect.params,
+			animations,
+			localTime,
 		});
+		if (definition.canvas) {
+			canvasEffects.push({ type: effect.type, params: effectParams });
+		}
+		// The compositor refuses an empty group, such as a blur of zero
+		const passes = resolveEffectPasses({
+			definition,
+			effectParams,
+			width,
+			height,
+		});
+		if (passes.length > 0) effectPasses.push(passes);
+	}
+	return { effectPasses, canvasEffects };
 }
 
 function resolveVisualState({
@@ -174,7 +185,7 @@ function resolveVisualState({
 		localTime,
 		transform,
 		opacity,
-		effectPasses: resolveEffectPassGroups({
+		...resolveEffects({
 			effects: params.effects,
 			animations: params.animations,
 			localTime,
@@ -359,7 +370,7 @@ function resolveTextNode({
 			propertyPath: "background.color",
 			localTime,
 		}),
-		effectPasses: resolveEffectPassGroups({
+		...resolveEffects({
 			effects: node.params.effects,
 			animations: node.params.animations,
 			localTime,
@@ -469,11 +480,14 @@ function resolveEffectLayerNode({
 		width: context.renderer.width,
 		height: context.renderer.height,
 	});
-	if (passes.length === 0) {
+	if (passes.length === 0 && !definition.canvas) {
 		return null;
 	}
 
 	return {
 		passes,
+		canvasEffect: definition.canvas
+			? { type: node.params.effectType, params: node.params.effectParams }
+			: null,
 	};
 }

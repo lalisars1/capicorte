@@ -43,13 +43,6 @@ export function enforceMainTrackStart({
 		mainTrack: tracks.main,
 		excludeElementId,
 	});
-	if (!earliestElement) {
-		return ZERO_MEDIA_TIME;
-	}
-
-	if (requestedStartTime <= earliestElement.startTime) {
-		return ZERO_MEDIA_TIME;
-	}
-
-	return requestedStartTime;
+	// Only the first clip is pulled to the start, the others stay where asked
+	return earliestElement ? requestedStartTime : ZERO_MEDIA_TIME;
 }

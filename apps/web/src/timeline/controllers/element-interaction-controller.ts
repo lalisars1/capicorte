@@ -526,7 +526,17 @@ export class ElementInteractionController {
 				: null;
 	}
 
-	private handleMouseMove = ({ clientX, clientY }: MouseEvent): void => {
+	private handleMouseMove = ({
+		clientX,
+		clientY,
+		buttons,
+	}: MouseEvent): void => {
+		// The button was released where the app could not see it
+		if (buttons === 0) {
+			this.cancel();
+			return;
+		}
+
 		const scrollContainer = this.deps.viewport.getTracksScrollEl();
 		if (!scrollContainer) return;
 
@@ -719,13 +729,15 @@ export class ElementInteractionController {
 			);
 		});
 
-		if (didMove || groupMoveResult.createTracks.length > 0) {
-			this.deps.timeline.moveElements({
-				moves: groupMoveResult.moves,
-				createTracks: groupMoveResult.createTracks,
-			});
+		try {
+			if (didMove || groupMoveResult.createTracks.length > 0) {
+				this.deps.timeline.moveElements({
+					moves: groupMoveResult.moves,
+					createTracks: groupMoveResult.createTracks,
+				});
+			}
+		} finally {
+			this.finishSession();
 		}
-
-		this.finishSession();
 	};
 }

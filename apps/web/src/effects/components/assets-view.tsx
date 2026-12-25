@@ -6,6 +6,7 @@ import { DraggableItem } from "@/components/editor/panels/assets/draggable-item"
 import { effectsRegistry, EFFECT_TARGET_ELEMENT_TYPES } from "@/effects";
 import { effectPreviewService } from "@/services/renderer/effect-preview";
 import { useEditor } from "@/editor/use-editor";
+import { usePropertiesStore } from "@/components/editor/panels/properties/stores/properties-store";
 import { buildEffectElement } from "@/timeline/element-utils";
 import type { EffectDefinition } from "@/effects/types";
 
@@ -14,6 +15,10 @@ export function EffectsView() {
 
 	return (
 		<PanelView title="Efeitos">
+			<p className="text-muted-foreground px-0.5 pb-3 text-xs text-balance">
+				Selecione uma foto ou vídeo na linha do tempo e clique no +, ou arraste
+				o efeito até o clipe. Sem nada selecionado, ele vale para o vídeo todo.
+			</p>
 			<EffectsGrid effects={effects} />
 		</PanelView>
 	);
@@ -55,8 +60,29 @@ function EffectPreviewCanvas({ effectType }: { effectType: string }) {
 
 function EffectItem({ effect }: { effect: EffectDefinition }) {
 	const editor = useEditor();
+	const setPropertiesTab = usePropertiesStore((state) => state.setActiveTab);
 
 	const handleAddToTimeline = useCallback(() => {
+		const clips = editor.timeline
+			.getElementsWithTracks({
+				elements: editor.selection.getSelectedElements(),
+			})
+			.filter(({ element }) =>
+				EFFECT_TARGET_ELEMENT_TYPES.some((type) => type === element.type),
+			);
+		if (clips.length > 0) {
+			for (const { track, element } of clips) {
+				editor.timeline.addClipEffect({
+					trackId: track.id,
+					elementId: element.id,
+					effectType: effect.type,
+				});
+			}
+			const { element } = clips[0];
+			setPropertiesTab({ elementType: element.type, tabId: "effects" });
+			return;
+		}
+
 		const currentTime = editor.playback.getCurrentTime();
 		const element = buildEffectElement({
 			effectType: effect.type,
@@ -67,7 +93,7 @@ function EffectItem({ effect }: { effect: EffectDefinition }) {
 			placement: { mode: "auto", trackType: "effect" },
 			element,
 		});
-	}, [editor, effect.type]);
+	}, [editor, effect.type, setPropertiesTab]);
 
 	const preview = <EffectPreviewCanvas effectType={effect.type} />;
 

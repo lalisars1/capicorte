@@ -32,10 +32,39 @@ export interface EffectRendererConfig {
 	}) => EffectPass[];
 }
 
+/**
+ * An effect painted on the pixels of a layer before it reaches the GPU, whose
+ * compiled shaders only know how to blur. The steps run in this order.
+ */
+export interface CanvasEffect {
+	/** CSS filter for the whole layer. */
+	filter?: (params: { effectParams: ParamValues }) => string;
+	/** Size of the blocks, in pixels. */
+	pixelSize?: (params: {
+		effectParams: ParamValues;
+		width: number;
+		height: number;
+	}) => number;
+	/** Drawn on top, without covering what is transparent. */
+	overlay?: (params: {
+		ctx: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
+		effectParams: ParamValues;
+		width: number;
+		height: number;
+	}) => void;
+}
+
+/** Plain data, so it can be part of a texture's content hash. */
+export interface CanvasEffectInstance {
+	type: string;
+	params: ParamValues;
+}
+
 export interface EffectDefinition {
 	type: string;
 	name: string;
 	keywords: string[];
 	params: ParamDefinition[];
 	renderer: EffectRendererConfig;
+	canvas?: CanvasEffect;
 }

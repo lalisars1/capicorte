@@ -49,7 +49,6 @@ import { MASKABLE_ELEMENT_TYPES } from "@/timeline";
 import type { MediaAsset } from "@/media/types";
 import { cn } from "@/utils/ui";
 import {
-	MediaToolDialogs,
 	MediaToolMenuItems,
 	SelectedAssetTools,
 } from "@/media/tools/components/media-tool-dialogs";
@@ -197,7 +196,6 @@ export function MediaView() {
 	return (
 		<>
 			<input {...fileInputProps} />
-			<MediaToolDialogs />
 
 			<PanelView
 				title="Arquivos"

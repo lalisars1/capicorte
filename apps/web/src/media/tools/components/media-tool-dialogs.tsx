@@ -1,13 +1,23 @@
 "use client";
 
-import { AudioLines, Crop, Music, type LucideIcon } from "lucide-react";
+import {
+	AudioLines,
+	Crop,
+	type LucideIcon,
+	Music,
+	WandSparkles,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ContextMenuItem } from "@/components/ui/context-menu";
 import { Dialog } from "@/components/ui/dialog";
 import { useEditor } from "@/editor/use-editor";
 import type { MediaAsset } from "@/media/types";
 import { useSelection } from "@/selection";
-import { extractAudioFromAsset, useMediaToolStore } from "../store";
+import {
+	autoCropAsset,
+	extractAudioFromAsset,
+	useMediaToolStore,
+} from "../store";
 import { CropDialogContent } from "./crop-dialog";
 import { EnhanceDialogContent } from "./enhance-dialog";
 import { RecordDialogContent } from "./record-dialog";
@@ -18,7 +28,11 @@ export function MediaToolDialogs() {
 	return (
 		<Dialog open={tool !== null} onOpenChange={(open) => !open && closeTool()}>
 			{tool?.kind === "crop" && (
-				<CropDialogContent asset={tool.asset} onClose={closeTool} />
+				<CropDialogContent
+					asset={tool.asset}
+					clip={tool.clip}
+					onClose={closeTool}
+				/>
 			)}
 			{tool?.kind === "enhance" && (
 				<EnhanceDialogContent asset={tool.asset} onClose={closeTool} />
@@ -28,7 +42,7 @@ export function MediaToolDialogs() {
 	);
 }
 
-interface AssetTool {
+export interface AssetTool {
 	label: string;
 	icon: LucideIcon;
 	run: () => void;
@@ -40,6 +54,11 @@ function useAssetTools({ asset }: { asset: MediaAsset | null }): AssetTool[] {
 	if (!asset) return [];
 	if (asset.type === "image") {
 		return [
+			{
+				label: "Cortar automático",
+				icon: WandSparkles,
+				run: () => autoCropAsset({ editor, asset }),
+			},
 			{ label: "Cortar", icon: Crop, run: () => openTool({ kind: "crop", asset }) },
 		];
 	}

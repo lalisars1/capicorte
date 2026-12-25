@@ -21,6 +21,7 @@ import {
 	SelectSeparator,
 } from "@/components/ui/select";
 import { PREVIEW_ZOOM_PRESETS } from "@/preview/zoom";
+import { CanvasSizeMenu } from "@/canvas/components/canvas-size-menu";
 import { usePreviewViewport } from "./preview-viewport";
 import { GridPopover } from "./guide-popover";
 import { usePreviewStore } from "@/preview/preview-store";
@@ -36,6 +37,7 @@ export function PreviewToolbar({
 			<TimecodeDisplay />
 			<PlayPauseButton />
 			<div className="justify-self-end flex items-center gap-2.5">
+				<CanvasSizeMenu />
 				<ZoomSelect />
 				<Separator orientation="vertical" className="h-4" />
 				{/* v0.4.0 */}
@@ -51,7 +53,12 @@ export function PreviewToolbar({
 						)}
 					</Button>
 				</GridPopover> */}
-				<Button variant="text" onClick={onToggleFullscreen}>
+				<Button
+					variant="text"
+					onClick={onToggleFullscreen}
+					aria-label="Tela cheia"
+					title="Tela cheia"
+				>
 					<HugeiconsIcon icon={FullScreenIcon} />
 				</Button>
 			</div>

@@ -9,8 +9,11 @@ Editor de vídeo gratuito para Windows, em português e com código aberto. Func
 ## O que ele faz
 
 - Edição em linha do tempo, com texto, efeitos, máscaras e legendas
-- Corte de fotos manual e automático
-- Extração do áudio de vídeos
+- Corte de fotos manual e automático, com um clique
+- Efeitos em fotos e vídeos: preto e branco, sépia, vinheta, TV antiga e outros
+- Troca de resolução (480p a 4K) e de proporção durante a edição
+- 35 efeitos sonoros que funcionam sem internet
+- Extração do áudio de vídeos, ou troca do vídeo só pelo som
 - Gravação pelo microfone
 - Melhoria de áudio: remover ruído, destacar a voz e corrigir volume baixo
 - Adesivos: desenhos, emojis, bandeiras e formas

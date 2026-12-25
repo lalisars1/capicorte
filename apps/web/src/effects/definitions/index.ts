@@ -1,7 +1,8 @@
 import { effectsRegistry } from "../registry";
 import { blurEffectDefinition } from "./blur";
+import { canvasEffectDefinitions } from "./canvas";
 
-const defaultEffects = [blurEffectDefinition];
+const defaultEffects = [...canvasEffectDefinitions, blurEffectDefinition];
 
 export function registerDefaultEffects(): void {
 	for (const definition of defaultEffects) {

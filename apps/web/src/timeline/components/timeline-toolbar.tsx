@@ -25,6 +25,7 @@ import {
 	isSourceAudioSeparated,
 } from "@/timeline/audio-separation";
 import { hasMediaId } from "@/timeline";
+import { useClipTools } from "@/media/tools/use-clip-tools";
 import { cn } from "@/utils/ui";
 import { useTimelineStore } from "@/timeline/timeline-store";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -113,6 +114,11 @@ function ToolbarLeftSection() {
 
 		return mediaAssets.find((asset) => asset.id === element.mediaId) ?? null;
 	})();
+	const clipTools = useClipTools({
+		trackId: selectedElement?.track.id,
+		element: selectedElement?.element,
+		asset: selectedMediaAsset,
+	});
 	const canToggleSelectedSourceAudio =
 		!!selectedElement &&
 		canToggleSourceAudio(selectedElement.element, selectedMediaAsset);
@@ -182,6 +188,18 @@ function ToolbarLeftSection() {
 						handleAction({ action: "duplicate-selected", event })
 					}
 				/>
+
+				{clipTools.map(({ label, icon: Icon, run }) => (
+					<ToolbarButton
+						key={label}
+						icon={<Icon />}
+						tooltip={label}
+						onClick={({ event }) => {
+							event.stopPropagation();
+							run();
+						}}
+					/>
+				))}
 
 				<ToolbarButton
 					icon={<HugeiconsIcon icon={SnowIcon} />}

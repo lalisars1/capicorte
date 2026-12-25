@@ -24,6 +24,8 @@ import {
 	usePreviewViewportState,
 } from "./preview-viewport";
 
+const MAX_RENDER_ATTEMPTS = 3;
+
 function usePreviewSize() {
 	const canvasSize = useEditor(
 		(e) => e.project.getActive()?.settings.canvasSize,
@@ -70,6 +72,7 @@ export function PreviewPanel({
 	const containerRef = useRef<HTMLDivElement>(null);
 	const [container, setContainer] = useState<HTMLDivElement | null>(null);
 	const { toggleFullscreen } = useFullscreen({ containerRef });
+	const { toggleFullscreen: toggleEditorFullscreen } = useFullscreen();
 	const handleContainerRef = useCallback((node: HTMLDivElement | null) => {
 		containerRef.current = node;
 		setContainer(node);
@@ -83,6 +86,7 @@ export function PreviewPanel({
 			<PreviewCanvas
 				container={container}
 				onToggleFullscreen={toggleFullscreen}
+				onToggleEditorFullscreen={toggleEditorFullscreen}
 				overlayControls={overlayControls}
 				overlayInstances={overlayInstances}
 				onOverlayVisibilityChange={onOverlayVisibilityChange}
@@ -124,12 +128,14 @@ function RenderTreeController() {
 function PreviewCanvas({
 	container,
 	onToggleFullscreen,
+	onToggleEditorFullscreen,
 	overlayControls,
 	overlayInstances,
 	onOverlayVisibilityChange,
 }: {
 	container: HTMLElement | null;
 	onToggleFullscreen: () => void;
+	onToggleEditorFullscreen: () => void;
 	overlayControls: PreviewOverlayControl[];
 	overlayInstances: PreviewOverlayInstance[];
 	onOverlayVisibilityChange: (params: {
@@ -142,6 +148,7 @@ function PreviewCanvas({
 	const lastFrameRef = useRef(-1);
 	const lastSceneRef = useRef<RootNode | null>(null);
 	const renderingRef = useRef(false);
+	const failedAttemptsRef = useRef(0);
 	const { width: nativeWidth, height: nativeHeight } = usePreviewSize();
 	const viewportSize = useContainerSize({ containerRef: viewportRef });
 	const editor = useEditor();
@@ -163,6 +170,14 @@ function PreviewCanvas({
 			fps: activeProject.settings.fps,
 		});
 	}, [nativeWidth, nativeHeight, activeProject.settings.fps]);
+
+	// A new renderer starts blank, so the current frame has to be drawn again
+	useEffect(() => {
+		if (!renderer) return;
+		lastFrameRef.current = -1;
+		lastSceneRef.current = null;
+		failedAttemptsRef.current = 0;
+	}, [renderer]);
 
 	// Mount the compositor's output canvas directly into the preview. wgpu
 	// renders straight into this element, so there is no intermediate copy —
@@ -207,6 +222,17 @@ function PreviewCanvas({
 		renderer
 			.render({ node: renderTree, time: renderTime })
 			.then(() => {
+				failedAttemptsRef.current = 0;
+			})
+			.catch((error) => {
+				console.error("Failed to render the preview:", error);
+				failedAttemptsRef.current += 1;
+				// Try again a few times, then wait for the next change
+				if (failedAttemptsRef.current % MAX_RENDER_ATTEMPTS !== 0) {
+					lastFrameRef.current = -1;
+				}
+			})
+			.finally(() => {
 				renderingRef.current = false;
 			});
 	}, [renderer, renderTree, editor.playback, editor.timeline]);
@@ -341,7 +367,7 @@ function PreviewCanvas({
 						/>
 					</ContextMenu>
 				</div>
-				<PreviewToolbar onToggleFullscreen={onToggleFullscreen} />
+				<PreviewToolbar onToggleFullscreen={onToggleEditorFullscreen} />
 			</div>
 		</PreviewViewportProvider>
 	);

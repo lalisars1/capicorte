@@ -57,7 +57,7 @@ export function PreviewContextMenu({
 			</ContextMenuItem>
 			<ContextMenuSeparator />
 			<ContextMenuItem onClick={onToggleFullscreen} inset>
-				Tela cheia
+				Ver só o vídeo em tela cheia
 			</ContextMenuItem>
 			<ContextMenuItem onClick={handleSaveSnapshot} inset>
 				Salvar captura
