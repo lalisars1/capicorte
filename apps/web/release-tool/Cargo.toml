@@ -1,0 +1,13 @@
+[package]
+name = "release-tool"
+version = "0.1.0"
+edition = "2021"
+description = "Creates the update key and signs Capicorte releases"
+license = "MIT"
+publish = false
+
+[dependencies]
+minisign = "0.8"
+
+# Independent from the workspace at the repository root
+[workspace]

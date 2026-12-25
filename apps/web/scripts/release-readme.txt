@@ -1,0 +1,50 @@
+Capicorte para Windows - versão {{version}}
+=====================================
+
+COMO USAR
+1. Extraia o .zip inteiro para uma pasta.
+2. Abra "Capicorte.exe". Não precisa instalar.
+
+O app não tem assinatura digital, então o Windows pode mostrar o aviso
+"O Windows protegeu o computador". Se você confia em quem lhe enviou o
+arquivo, clique em "Mais informações" e em "Executar assim mesmo".
+
+REQUISITOS
+- Windows 10 ou 11 de 64 bits.
+- Microsoft Edge WebView2, que já vem no Windows 11. Se o app não abrir no
+  Windows 10, instale o WebView2 pelo site da Microsoft.
+
+O QUE TEM NESTA VERSÃO
+- Editor de vídeo em português, em janela própria e sem login.
+- Corte de fotos manual e automático.
+- Extração do áudio de vídeos.
+- Gravação pelo microfone.
+- Melhoria de áudio: remover ruído, destacar a voz e corrigir volume baixo.
+- Adesivos: desenhos, emojis, bandeiras e formas.
+- Aviso de versão nova, com atualização por um clique.
+
+BOM SABER
+- Os vídeos exportados vão para a pasta Downloads.
+- Durante a exportação, não clique fora da janelinha: isso cancela.
+- Os projetos ficam neste computador, em
+  %LOCALAPPDATA%\local.opencut.classic
+  Apagar essa pasta apaga os projetos.
+- Seus vídeos e áudios não são enviados para a internet. O app usa a internet
+  para baixar fontes, para ver no GitHub se há versão nova e, nas legendas
+  automáticas, para baixar o modelo de transcrição.
+- Projetos criados em versões antigas do OpenCut podem não abrir.
+
+CRÉDITOS E LICENÇAS
+O Capicorte foi feito com base no código aberto do OpenCut Classic, mas não é
+um produto do OpenCut nem tem ligação com a equipe dele.
+Projeto original: https://github.com/opencut-app/opencut-classic
+Código do Capicorte: https://github.com/lalisars1/capicorte
+Licença do código em LICENSE.txt.
+
+Este programa usa a biblioteca SoundTouchJS 0.3.0, coberta pela licença
+GNU LGPL 2.1. Direitos autorais: Olli Parviainen, Ryan Berdeen, Jakub Fiala e
+Steve "Cutter" Blades.
+Código da biblioteca: https://github.com/cutterbl/SoundTouchJS
+
+O texto dessa licença e as dos outros componentes estão em
+LICENCAS-DE-TERCEIROS.txt.

@@ -1,0 +1,17 @@
+# Turborepo
+.turbo
+
+# Env vars
+.env*
+!.env.example
+
+.next/
+
+# Static export used by the desktop app
+out/
+
+.font-cache/
+
+next-env.d.ts
+
+*.tsbuildinfo

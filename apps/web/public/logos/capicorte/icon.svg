@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2fd0b5"/>
+      <stop offset="1" stop-color="#0f8f8c"/>
+    </linearGradient>
+    <clipPath id="tile"><rect width="256" height="256" rx="58"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="256" height="256" fill="url(#sky)"/>
+    <!-- ear, head, snout -->
+    <ellipse cx="78" cy="66" rx="19" ry="24" fill="#7a4524" transform="rotate(-18 78 66)"/>
+    <path d="M22 256C18 176 34 104 72 78c24-16 54-15 80-7l50 15c24 7 36 24 36 50v28c0 24-14 37-38 37h-34c-16 0-22 14-22 55Z" fill="#b06f3c"/>
+    <path d="M190 82l12 4c24 7 36 24 36 50v28c0 24-14 37-38 37h-10c-20-34-20-85 0-119Z" fill="#7a4524"/>
+    <ellipse cx="80" cy="70" rx="9" ry="13" fill="#e2a873" transform="rotate(-18 80 70)"/>
+    <!-- calm, half closed eye -->
+    <path d="M118 112c10 10 26 10 34 0" fill="none" stroke="#2b1710" stroke-width="11" stroke-linecap="round"/>
+    <ellipse cx="217" cy="117" rx="8" ry="10" fill="#2b1710"/>
+    <path d="M230 163c-13 6-26 6-40 1" fill="none" stroke="#2b1710" stroke-width="8" stroke-linecap="round"/>
+    <!-- clapperboard -->
+    <rect y="204" width="256" height="52" fill="#17212b"/>
+    <path d="M20 204h36l-28 52H-8ZM92 204h36l-28 52H64ZM164 204h36l-28 52h-36ZM236 204h36l-28 52h-36Z" fill="#fff"/>
+  </g>
+</svg>

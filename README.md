@@ -1,0 +1,65 @@
+# Capicorte
+
+<img src="apps/web/public/logos/capicorte/icon.svg" alt="Logo do Capicorte: uma capivara com uma claquete" width="96" />
+
+Editor de vídeo gratuito para Windows, em português e com código aberto. Funciona sem login, e seus vídeos ficam no seu computador.
+
+**[Baixar a versão mais recente](https://github.com/lalisars1/capicorte/releases/latest)**
+
+## O que ele faz
+
+- Edição em linha do tempo, com texto, efeitos, máscaras e legendas
+- Corte de fotos manual e automático
+- Extração do áudio de vídeos
+- Gravação pelo microfone
+- Melhoria de áudio: remover ruído, destacar a voz e corrigir volume baixo
+- Adesivos: desenhos, emojis, bandeiras e formas
+- Aviso de versão nova, com atualização por um clique
+
+## Como usar
+
+1. Baixe o arquivo `Capicorte-v…-windows-x64.zip` e extraia a pasta inteira.
+2. Abra `Capicorte.exe`.
+
+Precisa de Windows 10 ou 11 de 64 bits, com o Microsoft Edge WebView2 (já vem no Windows 11). O app não tem assinatura digital da Microsoft, então o Windows pode mostrar um aviso na primeira vez.
+
+## Como compilar
+
+Você precisa de [Bun](https://bun.sh), [Node.js](https://nodejs.org), [Rust](https://rustup.rs) e das ferramentas de C++ do Visual Studio Build Tools.
+
+```powershell
+bun install
+Copy-Item apps/web/.env.example apps/web/.env.local
+bun run --cwd apps/web build:desktop
+```
+
+O executável sai em `apps/web/src-tauri/target/release/capicorte.exe`.
+
+### Publicar uma versão
+
+1. Aumente a versão em `apps/web/src-tauri/tauri.conf.json`.
+2. Envie o código para o GitHub.
+3. Rode o script, que compila, assina e publica:
+
+```powershell
+.\apps\web\scripts\release.ps1 -Publish -Notes "O que mudou"
+```
+
+O app só aceita atualizações assinadas com a chave privada do projeto, que não fica neste repositório. Quem fizer uma versão própria deve criar outra chave com `apps/web/release-tool` e trocar o endereço em `apps/web/src-tauri/src/updater.rs`.
+
+## Estrutura
+
+- `apps/web/`: a interface e o editor, em Next.js
+- `apps/web/src-tauri/`: a janela do app para Windows, em Rust com Tauri
+- `apps/web/release-tool/`: cria a chave e assina as versões
+- `rust/`: o motor de vídeo, herdado do OpenCut
+- `apps/desktop/`: experimento herdado do OpenCut, sem uso no Capicorte
+- `third-party/`: código de bibliotecas de terceiros
+
+## Créditos e licenças
+
+O Capicorte foi feito com base no [OpenCut Classic](https://github.com/opencut-app/opencut-classic). Ele não é um produto do OpenCut e não tem ligação com a equipe dele. O código usa a [licença MIT](LICENSE).
+
+O app usa a biblioteca [SoundTouchJS](https://github.com/cutterbl/SoundTouchJS) 0.3.0, coberta pela GNU LGPL 2.1. O código e a licença dela estão em [`third-party/soundtouchjs`](third-party/soundtouchjs). Para usar uma versão modificada, troque os arquivos em `node_modules/soundtouchjs` depois do `bun install` e compile o app de novo.
+
+As licenças dos outros componentes acompanham cada versão, no arquivo `LICENCAS-DE-TERCEIROS.txt`.

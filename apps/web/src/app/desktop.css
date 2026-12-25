@@ -1,0 +1,14 @@
+/* The pages size themselves to the whole window, but the title bar sits on top */
+.desktop-content {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+}
+
+.desktop-content .h-screen {
+	height: 100%;
+}
+
+.desktop-content .min-h-screen {
+	min-height: 100%;
+}
