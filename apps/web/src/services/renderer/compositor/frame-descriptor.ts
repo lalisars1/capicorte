@@ -5,6 +5,11 @@ import type { AnyBaseNode } from "../nodes/base-node";
 import type { CanvasRenderer } from "../canvas-renderer";
 import { createCanvasSurface } from "../canvas-utils";
 import { identityKey, withCanvasEffects } from "../canvas-effects";
+import {
+	coversOnCanvas,
+	getTransitionLook,
+	type TransitionLook,
+} from "../transition-look";
 import { effectsRegistry } from "@/effects";
 import type { CanvasEffectInstance } from "@/effects/types";
 import { BlurBackgroundNode } from "../nodes/blur-background-node";
@@ -19,7 +24,10 @@ import { RootNode } from "../nodes/root-node";
 import { StickerNode } from "../nodes/sticker-node";
 import { renderTextToContext, TextNode } from "../nodes/text-node";
 import { VideoNode } from "../nodes/video-node";
-import type { ResolvedVisualSourceNodeState } from "../nodes/visual-node";
+import type {
+	ResolvedVisualSourceNodeState,
+	VisualNode,
+} from "../nodes/visual-node";
 import type {
 	FrameDescriptor,
 	FrameItemDescriptor,
@@ -182,7 +190,7 @@ async function collectNode({
 			type: "layer",
 			textureId,
 			transform: fullCanvasTransform(renderer),
-			opacity: 1,
+			opacity: node.resolved.opacity,
 			blendMode: "normal",
 			effectPassGroups: passes.length > 0 ? [passes] : [],
 			mask: null,
@@ -251,6 +259,21 @@ async function collectVisualSourceNode({
 			? DEFAULT_GRAPHIC_SOURCE_SIZE
 			: (node.resolved as ResolvedVisualSourceNodeState).sourceHeight;
 
+	const look = resolveTransitionLook({
+		node,
+		renderer,
+		transform: computeVisualTransform({
+			renderer,
+			resolved: node.resolved,
+			sourceWidth,
+			sourceHeight,
+		}),
+	});
+	const { transform } = look;
+	if (look.opacity <= 0 || (look.clip && look.clip.left >= look.clip.right)) {
+		return;
+	}
+
 	const textureId = `${path}:source`;
 	textures.set(
 		textureId,
@@ -266,17 +289,19 @@ async function collectVisualSourceNode({
 		}),
 	);
 
-	const transform = computeVisualTransform({
-		renderer,
-		resolved: node.resolved,
-		sourceWidth,
-		sourceHeight,
-	});
-	const { mask, strokeLayer } = buildMaskArtifacts({
+	const artifacts = buildMaskArtifacts({
 		node,
 		renderer,
 		path,
 		transform,
+		textures,
+	});
+	const { strokeLayer } = artifacts;
+	const mask = clipMask({
+		clip: look.clip,
+		mask: artifacts.mask,
+		renderer,
+		path,
 		textures,
 	});
 
@@ -284,14 +309,161 @@ async function collectVisualSourceNode({
 		type: "layer",
 		textureId,
 		transform,
-		opacity: node.resolved.opacity,
+		opacity: node.resolved.opacity * look.opacity,
 		blendMode: node.params.blendMode ?? "normal",
 		effectPassGroups: node.resolved.effectPasses,
 		mask,
 	});
-	if (strokeLayer) {
-		items.push(strokeLayer);
+	if (strokeLayer?.type === "layer") {
+		items.push({
+			...strokeLayer,
+			opacity: strokeLayer.opacity * look.opacity,
+			mask: clipMask({
+				clip: look.clip,
+				mask: null,
+				renderer,
+				path: `${path}:stroke`,
+				textures,
+			}),
+		});
 	}
+	if (look.black > 0) {
+		const isFullCanvas =
+			node.resolved.transition?.transition.isMainTrack ?? false;
+		const blackId = `${path}:transition-black`;
+		textures.set(blackId, {
+			kind: "rendered",
+			id: blackId,
+			contentHash: "black",
+			width: 16,
+			height: 16,
+			draw: (ctx) => {
+				ctx.fillStyle = "black";
+				ctx.fillRect(0, 0, 16, 16);
+			},
+		});
+		items.push({
+			type: "layer",
+			textureId: blackId,
+			transform: isFullCanvas ? fullCanvasTransform(renderer) : transform,
+			opacity: isFullCanvas
+				? look.black
+				: look.black * node.resolved.opacity,
+			blendMode: "normal",
+			effectPassGroups: [],
+			mask: isFullCanvas ? null : mask,
+		});
+	}
+}
+
+function resolveTransitionLook({
+	node,
+	renderer,
+	transform,
+}: {
+	node: VideoNode | ImageNode | StickerNode | GraphicNode;
+	renderer: CanvasRenderer;
+	transform: QuadTransformDescriptor;
+}): TransitionLook {
+	const active = node.resolved?.transition;
+	if (!active) return { transform, opacity: 1, black: 0, clip: null };
+
+	const { type, role, partner, isMainTrack } = active.transition;
+	const partnerState = partner?.resolved as
+		| ResolvedVisualSourceNodeState
+		| null
+		| undefined;
+	const otherTransform = partnerState
+		? computeVisualTransform({
+				renderer,
+				resolved: partnerState,
+				sourceWidth: partnerState.sourceWidth,
+				sourceHeight: partnerState.sourceHeight,
+			})
+		: null;
+
+	const look = getTransitionLook({
+		type,
+		role,
+		progress: active.progress,
+		transform,
+		otherTransform,
+		isCovered:
+			role === "out" &&
+			partner !== null &&
+			otherTransform !== null &&
+			isSolid(partner) &&
+			coversOnCanvas({ top: otherTransform, bottom: transform, canvas: renderer }),
+		canvas: renderer,
+	});
+	// A black box would show around a sticker-like picture over other tracks
+	if (look.black > 0 && !isMainTrack && !isSolid(node)) {
+		return { ...look, opacity: look.opacity * (1 - look.black), black: 0 };
+	}
+	return look;
+}
+
+function isSolid(node: Pick<VisualNode, "params" | "resolved">): boolean {
+	const { isOpaque, blendMode, masks } = node.params;
+	return (
+		isOpaque === true &&
+		(blendMode ?? "normal") === "normal" &&
+		!masks?.length &&
+		(node.resolved?.opacity ?? 0) >= 1
+	);
+}
+
+/** Hides what is outside the columns of `clip`, on top of the clip's own mask. */
+function clipMask({
+	clip,
+	mask,
+	renderer,
+	path,
+	textures,
+}: {
+	clip: TransitionLook["clip"];
+	mask: LayerMaskDescriptor | null;
+	renderer: CanvasRenderer;
+	path: string;
+	textures: Map<string, TextureUploadDescriptor>;
+}): LayerMaskDescriptor | null {
+	if (!clip) return mask;
+	const { width, height } = renderer;
+	const own = mask ? textures.get(mask.textureId) : undefined;
+	const ownMask = own?.kind === "rendered" ? own : null;
+	const isInverted = mask !== null && ownMask !== null && mask.inverted;
+	const textureId = `${path}:transition-mask`;
+	textures.set(textureId, {
+		kind: "rendered",
+		id: textureId,
+		contentHash: `clip:${clip.left}:${clip.right}:${width}x${height}:${isInverted}:${ownMask?.contentHash ?? ""}`,
+		width,
+		height,
+		draw: (ctx) => {
+			ctx.save();
+			ctx.fillStyle = "white";
+			if (!ownMask) {
+				ctx.fillRect(clip.left, 0, clip.right - clip.left, height);
+				ctx.restore();
+				return;
+			}
+			ownMask.draw(ctx);
+			for (const [left, right] of [
+				[0, clip.left],
+				[clip.right, width],
+			]) {
+				// An inverted mask hides what is painted
+				if (isInverted) ctx.fillRect(left, 0, right - left, height);
+				else ctx.clearRect(left, 0, right - left, height);
+			}
+			ctx.restore();
+		},
+	});
+	return {
+		textureId,
+		feather: mask?.feather ?? 0,
+		inverted: isInverted,
+	};
 }
 
 function collectTextNode({

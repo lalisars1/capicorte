@@ -11,7 +11,7 @@ export function createCanvasSurface({
 	const canvas = new OffscreenCanvas(width, height);
 	const context = canvas.getContext("2d");
 	if (!context) {
-		throw new Error("Failed to create 2D rendering context");
+		throw new Error("Não foi possível desenhar a imagem");
 	}
 	return { canvas, context };
 }

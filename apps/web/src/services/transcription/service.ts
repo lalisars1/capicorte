@@ -33,7 +33,7 @@ class TranscriptionService {
 
 		return new Promise((resolve, reject) => {
 			if (!this.worker) {
-				reject(new Error("Worker not initialized"));
+				reject(new Error("O reconhecimento de fala não iniciou"));
 				return;
 			}
 
@@ -108,7 +108,7 @@ class TranscriptionService {
 
 		const model = TRANSCRIPTION_MODELS.find((m) => m.id === modelId);
 		if (!model) {
-			throw new Error(`Unknown model: ${modelId}`);
+			throw new Error(`Modelo desconhecido: ${modelId}`);
 		}
 
 		this.worker = new Worker(new URL("./worker.ts", import.meta.url), {
@@ -117,7 +117,7 @@ class TranscriptionService {
 
 		return new Promise((resolve, reject) => {
 			if (!this.worker) {
-				reject(new Error("Failed to create worker"));
+				reject(new Error("O reconhecimento de fala não iniciou"));
 				return;
 			}
 

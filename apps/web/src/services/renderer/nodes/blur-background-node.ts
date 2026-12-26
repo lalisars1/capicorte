@@ -1,6 +1,7 @@
 import type { EffectPass } from "@/effects/types";
 import type { RetimeConfig } from "@/timeline";
 import { BaseNode } from "./base-node";
+import type { NodeTransition } from "./visual-node";
 
 export type BlurBackgroundNodeParams = {
 	mediaId: string;
@@ -13,6 +14,8 @@ export type BlurBackgroundNodeParams = {
 	trimEnd: number;
 	retime?: RetimeConfig;
 	blurIntensity: number;
+	transitions?: NodeTransition[];
+	stream?: number;
 };
 
 export type BackdropSource = {
@@ -24,6 +27,7 @@ export type BackdropSource = {
 export interface ResolvedBlurBackgroundNodeState {
 	backdropSource: BackdropSource;
 	passes: EffectPass[];
+	opacity: number;
 }
 
 export class BlurBackgroundNode extends BaseNode<

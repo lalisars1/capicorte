@@ -1,4 +1,8 @@
-import { mediaTimeToSeconds, roundMediaTime } from "@/wasm";
+import {
+	mediaTimeToSeconds,
+	roundMediaTime,
+	TICKS_PER_SECOND,
+} from "@/wasm";
 import { getElementLocalTime } from "@/animation";
 import { resolveEffectParamsAtTime } from "@/animation/effect-param-channel";
 import {
@@ -44,6 +48,7 @@ import { StickerNode, loadStickerSource } from "./nodes/sticker-node";
 import { TextNode, type ResolvedTextNodeState } from "./nodes/text-node";
 import { VideoNode } from "./nodes/video-node";
 import type {
+	ResolvedTransition,
 	ResolvedVisualNodeState,
 	ResolvedVisualSourceNodeState,
 	VisualNodeParams,
@@ -100,6 +105,70 @@ async function resolveNode({
 	);
 }
 
+type ClipTiming = Pick<
+	VisualNodeParams,
+	"timeOffset" | "duration" | "transitions"
+>;
+
+function resolveTransition({
+	params,
+	time,
+}: {
+	params: ClipTiming;
+	time: number;
+}): ResolvedTransition | null {
+	for (const transition of params.transitions ?? []) {
+		const elapsed = time - transition.startTime;
+		if (elapsed >= 0 && elapsed < transition.duration) {
+			return { transition, progress: elapsed / transition.duration };
+		}
+	}
+	return null;
+}
+
+/** During a transition both clips show, one of them outside its own time. */
+function isClipVisible({
+	params,
+	time,
+}: {
+	params: ClipTiming;
+	time: number;
+}): boolean {
+	const clipTime = time - params.timeOffset;
+	return (
+		(clipTime >= 0 && clipTime < params.duration) ||
+		resolveTransition({ params, time }) !== null
+	);
+}
+
+/**
+ * Outside its own time a clip plays what was trimmed off and then holds the
+ * first or last picture of the video.
+ */
+export function getVideoSourceSeconds({
+	params,
+	clipTime,
+}: {
+	params: Pick<
+		VisualNodeParams,
+		"duration" | "trimStart" | "trimEnd" | "retime"
+	>;
+	clipTime: number;
+}): number {
+	const toSource = (time: number) =>
+		params.trimStart +
+		getSourceTimeAtClipTime({ clipTime: time, retime: params.retime });
+	let sourceTime = toSource(clipTime);
+	if (clipTime < 0) {
+		sourceTime = Math.max(0, sourceTime);
+	} else if (clipTime >= params.duration) {
+		const lastPicture =
+			toSource(params.duration) + params.trimEnd - TICKS_PER_SECOND / 60;
+		sourceTime = Math.max(0, Math.min(sourceTime, lastPicture));
+	}
+	return mediaTimeToSeconds({ time: roundMediaTime({ time: sourceTime }) });
+}
+
 function resolveEffects({
 	effects,
 	animations,
@@ -150,8 +219,7 @@ function resolveVisualState({
 	sourceWidth: number;
 	sourceHeight: number;
 }): ResolvedVisualNodeState | null {
-	const clipTime = context.time - params.timeOffset;
-	if (clipTime < 0 || clipTime >= params.duration) {
+	if (!isClipVisible({ params, time: context.time })) {
 		return null;
 	}
 
@@ -185,6 +253,7 @@ function resolveVisualState({
 		localTime,
 		transform,
 		opacity,
+		transition: resolveTransition({ params, time: context.time }),
 		...resolveEffects({
 			effects: params.effects,
 			animations: params.animations,
@@ -202,21 +271,16 @@ async function resolveVideoNode({
 	node: VideoNode;
 	context: ResolveContext;
 }): Promise<ResolvedVisualSourceNodeState | null> {
-	const clipTime = context.time - node.params.timeOffset;
-	if (clipTime < 0 || clipTime >= node.params.duration) {
+	if (!isClipVisible({ params: node.params, time: context.time })) {
 		return null;
 	}
 
-	const sourceTimeTicks =
-		node.params.trimStart +
-		getSourceTimeAtClipTime({
-			clipTime,
-			retime: node.params.retime,
-		});
+	const clipTime = context.time - node.params.timeOffset;
 	const frame = await videoCache.getFrameAt({
 		mediaId: node.params.mediaId,
 		file: node.params.file,
-		time: mediaTimeToSeconds({ time: roundMediaTime({ time: sourceTimeTicks }) }),
+		time: getVideoSourceSeconds({ params: node.params, clipTime }),
+		stream: node.params.stream,
 	});
 	if (!frame) {
 		return null;
@@ -393,18 +457,20 @@ async function resolveBlurBackgroundNode({
 	node: BlurBackgroundNode;
 	context: ResolveContext;
 }): Promise<ResolvedBlurBackgroundNodeState | null> {
-	const clipTime = context.time - node.params.timeOffset;
-	if (clipTime < 0 || clipTime >= node.params.duration) {
+	if (!isClipVisible({ params: node.params, time: context.time })) {
 		return null;
 	}
 
+	const clipTime = context.time - node.params.timeOffset;
 	const backdropSource = await resolveBackdropSource({ node, clipTime });
 	if (!backdropSource) {
 		return null;
 	}
 
+	const active = resolveTransition({ params: node.params, time: context.time });
 	return {
 		backdropSource,
+		opacity: active?.transition.role === "in" ? active.progress : 1,
 		passes: buildGaussianBlurPasses({
 			sigmaX: intensityToSigma({
 				intensity: node.params.blurIntensity,
@@ -428,16 +494,11 @@ async function resolveBackdropSource({
 	clipTime: number;
 }): Promise<BackdropSource | null> {
 	if (node.params.mediaType === "video") {
-		const sourceTimeTicks =
-			node.params.trimStart +
-			getSourceTimeAtClipTime({
-				clipTime,
-				retime: node.params.retime,
-			});
 		const frame = await videoCache.getFrameAt({
 			mediaId: node.params.mediaId,
 			file: node.params.file,
-			time: mediaTimeToSeconds({ time: roundMediaTime({ time: sourceTimeTicks }) }),
+			time: getVideoSourceSeconds({ params: node.params, clipTime }),
+			stream: node.params.stream,
 		});
 		if (!frame) {
 			return null;

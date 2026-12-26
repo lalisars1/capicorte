@@ -1,5 +1,6 @@
 import { useEffect, useReducer, useState, type RefObject } from "react";
 import { useEditor } from "@/editor/use-editor";
+import { applyTransition } from "@/transitions/actions";
 import { useCommittedRef } from "@/hooks/use-committed-ref";
 import {
 	DragDropController,
@@ -37,6 +38,8 @@ export function useTimelineDragDrop({
 		executeCommand: (command) => editor.command.execute({ command }),
 		insertElement: (args) => editor.timeline.insertElement(args),
 		addClipEffect: (args) => editor.timeline.addClipEffect(args),
+		applyTransition: ({ target, type }) =>
+			applyTransition({ editor, targets: [target], type }),
 	};
 	const configRef = useCommittedRef(config);
 	const [controller] = useState(() => new DragDropController({ configRef }));
@@ -48,6 +51,7 @@ export function useTimelineDragDrop({
 	return {
 		isDragOver: controller.isDragOver,
 		dropTarget: controller.dropTarget,
+		transitionDropElementId: controller.transitionDropElementId,
 		dragElementType: controller.dragElementType,
 		dragProps: {
 			onDragEnter: controller.onDragEnter,

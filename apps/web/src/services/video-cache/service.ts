@@ -17,21 +17,41 @@ interface VideoSinkData {
 	prefetchPromise: Promise<void> | null;
 }
 
+const STREAMS = [0, 1];
+
+function getStreamKey({
+	mediaId,
+	stream,
+}: {
+	mediaId: string;
+	stream: number;
+}): string {
+	return stream === 0 ? mediaId : `${mediaId}#${stream}`;
+}
+
 export class VideoCache {
 	private sinks = new Map<string, VideoSinkData>();
 	private initPromises = new Map<string, Promise<void>>();
 	private frameChain = new Map<string, Promise<unknown>>();
 	private seekGenerations = new Map<string, number>();
+	private requestedTimes = new Map<string, number>();
 
+	/**
+	 * Each stream reads the file on its own, which a transition between two
+	 * parts of the same video needs.
+	 */
 	async getFrameAt({
-		mediaId,
+		mediaId: sourceId,
 		file,
 		time,
+		stream = 0,
 	}: {
 		mediaId: string;
 		file: File;
 		time: number;
+		stream?: number;
 	}): Promise<WrappedCanvas | null> {
+		const mediaId = getStreamKey({ mediaId: sourceId, stream });
 		await this.ensureSink({ mediaId, file });
 
 		const sinkData = this.sinks.get(mediaId);
@@ -39,10 +59,14 @@ export class VideoCache {
 
 		const generation = (this.seekGenerations.get(mediaId) ?? 0) + 1;
 		this.seekGenerations.set(mediaId, generation);
+		this.requestedTimes.set(mediaId, time);
 
 		const previous = this.frameChain.get(mediaId) ?? Promise.resolve();
 		const current = previous.then(() => {
-			if (this.seekGenerations.get(mediaId) !== generation) {
+			const isOutdated =
+				this.seekGenerations.get(mediaId) !== generation &&
+				this.requestedTimes.get(mediaId) !== time;
+			if (isOutdated) {
 				return sinkData.currentFrame ?? null;
 			}
 			return this.resolveFrame({ sinkData, time });
@@ -301,6 +325,12 @@ export class VideoCache {
 	}
 
 	clearVideo({ mediaId }: { mediaId: string }): void {
+		for (const stream of STREAMS) {
+			this.clearStream({ mediaId: getStreamKey({ mediaId, stream }) });
+		}
+	}
+
+	private clearStream({ mediaId }: { mediaId: string }): void {
 		const sinkData = this.sinks.get(mediaId);
 		if (sinkData) {
 			if (sinkData.iterator) {
@@ -314,11 +344,12 @@ export class VideoCache {
 		this.initPromises.delete(mediaId);
 		this.frameChain.delete(mediaId);
 		this.seekGenerations.delete(mediaId);
+		this.requestedTimes.delete(mediaId);
 	}
 
 	clearAll(): void {
 		for (const [mediaId] of this.sinks) {
-			this.clearVideo({ mediaId });
+			this.clearStream({ mediaId });
 		}
 	}
 

@@ -9,6 +9,7 @@ import { EditorCore } from "@/core";
 import { isRetimableElement } from "@/timeline";
 import { splitAnimationsAtTime } from "@/animation";
 import { getSourceSpanAtClipTime } from "@/retime";
+import { withoutTransition } from "@/transitions";
 import {
 	addMediaTime,
 	type MediaTime,
@@ -147,7 +148,7 @@ export class SplitElementsCommand extends Command {
 					});
 					splitResult = [
 						{
-							...element,
+							...withoutTransition(element),
 							id: newId,
 							startTime: this.splitTime,
 							duration: rightVisibleDuration,
@@ -173,7 +174,7 @@ export class SplitElementsCommand extends Command {
 							...(retimeRef !== undefined ? { retime: retimeRef } : {}),
 						},
 						{
-							...element,
+							...withoutTransition(element),
 							id: secondElementId,
 							startTime: this.splitTime,
 							duration: rightVisibleDuration,

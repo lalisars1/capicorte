@@ -25,7 +25,7 @@ function getScratch({
 	let ctx = scratch.get(key);
 	if (!ctx) {
 		const created = new OffscreenCanvas(width, height).getContext("2d");
-		if (!created) throw new Error("Failed to create 2D rendering context");
+		if (!created) throw new Error("Não foi possível desenhar a imagem");
 		ctx = created;
 		scratch.set(key, ctx);
 	}

@@ -12,6 +12,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
 		<Sonner
 			theme={theme as ToasterProps["theme"]}
 			className="toaster group"
+			containerAriaLabel="Avisos"
 			position="bottom-right"
 			offset={20}
 			toastOptions={{

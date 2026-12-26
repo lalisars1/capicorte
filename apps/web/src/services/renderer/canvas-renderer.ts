@@ -86,7 +86,7 @@ export class CanvasRenderer {
 
 		const ctx = targetCanvas.getContext("2d");
 		if (!ctx) {
-			throw new Error("Failed to get target canvas context");
+			throw new Error("Não foi possível desenhar a imagem");
 		}
 
 		measureSpanSync({

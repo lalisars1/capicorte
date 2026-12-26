@@ -7,6 +7,24 @@ import type {
 import type { Mask } from "@/masks/types";
 import type { BlendMode, Transform } from "@/rendering";
 import type { RetimeConfig, VisualElement } from "@/timeline";
+import type { TransitionType } from "@/transitions";
+import type { TransitionRole } from "../transition-look";
+
+export interface NodeTransition {
+	type: TransitionType;
+	role: TransitionRole;
+	startTime: number;
+	duration: number;
+	/** The clip on the other side of the cut. */
+	partner: VisualNode | null;
+	/** On the main track, darkening covers the whole canvas. */
+	isMainTrack: boolean;
+}
+
+export interface ResolvedTransition {
+	transition: NodeTransition;
+	progress: number;
+}
 
 export interface VisualNodeParams {
 	duration: number;
@@ -20,6 +38,9 @@ export interface VisualNodeParams {
 	blendMode?: BlendMode;
 	effects?: Effect[];
 	masks?: Mask[];
+	transitions?: NodeTransition[];
+	/** Whether the source surely has no transparent pixels. */
+	isOpaque?: boolean;
 }
 
 export interface ResolvedVisualNodeState {
@@ -28,6 +49,7 @@ export interface ResolvedVisualNodeState {
 	opacity: number;
 	effectPasses: EffectPass[][];
 	canvasEffects: CanvasEffectInstance[];
+	transition: ResolvedTransition | null;
 }
 
 export interface ResolvedVisualSourceNodeState extends ResolvedVisualNodeState {

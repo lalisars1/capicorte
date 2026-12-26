@@ -34,7 +34,7 @@ export function loadImageSource({
 
 		await new Promise<void>((resolve, reject) => {
 			image.onload = () => resolve();
-			image.onerror = () => reject(new Error("Image load failed"));
+			image.onerror = () => reject(new Error("Não foi possível carregar a imagem"));
 			image.src = url;
 		});
 

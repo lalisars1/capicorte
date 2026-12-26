@@ -312,7 +312,7 @@ function createStaticProvider({
 		resolveUrl({ stickerId }) {
 			const { providerValue } = parseStickerId({ stickerId });
 			const url = urls.get(providerValue);
-			if (!url) throw new Error(`Unknown sticker: ${stickerId}`);
+			if (!url) throw new Error(`Adesivo desconhecido: ${stickerId}`);
 			return url;
 		},
 	};

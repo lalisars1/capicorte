@@ -1,5 +1,6 @@
 import type { MaskableElement, VisualElement } from "./types";
 import type { ParamValues } from "@/params";
+import type { TransitionType } from "@/transitions";
 
 interface BaseDragData {
 	id: string;
@@ -34,9 +35,16 @@ export interface EffectDragData extends BaseDragData {
 	targetElementTypes: VisualElement["type"][];
 }
 
+/** Unlike the others, it goes on a cut and does not become an element. */
+export interface TransitionDragData extends BaseDragData {
+	type: "transition";
+	transitionType: TransitionType;
+}
+
 export type TimelineDragData =
 	| MediaDragData
 	| TextDragData
 	| StickerDragData
 	| GraphicDragData
-	| EffectDragData;
+	| EffectDragData
+	| TransitionDragData;

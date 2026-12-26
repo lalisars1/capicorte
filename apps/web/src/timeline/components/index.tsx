@@ -328,11 +328,12 @@ export function Timeline() {
 			playheadRef,
 		});
 
-	const { isDragOver, dropTarget, dragProps } = useTimelineDragDrop({
-		containerRef: tracksContainerRef,
-		tracksScrollRef,
-		zoomLevel,
-	});
+	const { isDragOver, dropTarget, transitionDropElementId, dragProps } =
+		useTimelineDragDrop({
+			containerRef: tracksContainerRef,
+			tracksScrollRef,
+			zoomLevel,
+		});
 
 	const {
 		selectionBox,
@@ -554,6 +555,7 @@ export function Timeline() {
 										shouldIgnoreClick={shouldIgnoreClick}
 										isDragOver={isDragOver}
 										dropTarget={dropTarget}
+										transitionDropElementId={transitionDropElementId}
 									/>
 								)}
 							</div>
@@ -727,6 +729,7 @@ function TimelineTrackRows({
 	shouldIgnoreClick,
 	isDragOver,
 	dropTarget,
+	transitionDropElementId,
 }: {
 	mainTrackId: string | null;
 	zoomLevel: number;
@@ -745,6 +748,7 @@ function TimelineTrackRows({
 	shouldIgnoreClick: () => boolean;
 	isDragOver: boolean;
 	dropTarget: DropTarget | null;
+	transitionDropElementId: string | null;
 }) {
 	const timeline = useEditor((e) => e.timeline);
 	const scene = useEditor((e) => e.scenes.getActiveSceneOrNull());
@@ -822,6 +826,7 @@ function TimelineTrackRows({
 								onTrackMouseDown={onTrackMouseDown}
 								onTrackMouseUp={onTrackMouseUp}
 								shouldIgnoreClick={shouldIgnoreClick}
+								transitionDropElementId={transitionDropElementId}
 								targetElementId={
 									isDragOver
 										? (dropTarget?.targetElement?.elementId ?? null)

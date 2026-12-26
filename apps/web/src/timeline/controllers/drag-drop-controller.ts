@@ -1,4 +1,7 @@
 import type { DragEvent } from "react";
+import { toast } from "sonner";
+import { findCuts, type TransitionType } from "@/transitions";
+import { NO_CUT_MESSAGE, type TrackCut } from "@/transitions/actions";
 import { processMediaAssets } from "@/media/processing";
 import { showMediaUploadToast } from "@/media/upload-toast";
 import {
@@ -17,7 +20,7 @@ import {
 import { AddTrackCommand, InsertElementCommand } from "@/commands/timeline";
 import { BatchCommand } from "@/commands";
 import type { Command } from "@/commands/base-command";
-import { computeDropTarget } from "@/timeline/components/drop-target";
+import { computeDropTarget, getTrackAtY } from "@/timeline/components/drop-target";
 import type { TimelineDragSource } from "@/timeline/drag-source";
 import type {
 	TrackType,
@@ -30,7 +33,7 @@ import type {
 import type { TimelineDragData } from "@/timeline/drag";
 import type { MediaAsset } from "@/media/types";
 import type { ProcessedMediaAsset } from "@/media/processing";
-import { roundFrameTime, type MediaTime } from "@/wasm";
+import { roundFrameTime, type MediaTime, TICKS_PER_SECOND } from "@/wasm";
 
 // --- Config ---
 
@@ -59,6 +62,7 @@ export interface DragDropConfig {
 		elementId: string;
 		effectType: string;
 	}) => void;
+	applyTransition: (args: { target: TrackCut; type: TransitionType }) => void;
 }
 
 export interface DragDropConfigRef {
@@ -71,7 +75,11 @@ interface DragOverState {
 	kind: "over";
 	dropTarget: DropTarget | null;
 	elementType: ElementType | null;
+	transitionTarget?: TrackCut | null;
 }
+
+/** Everything that becomes an element when dropped. */
+type ElementDragData = Exclude<TimelineDragData, { type: "transition" }>;
 
 type DragDropState = { kind: "idle" } | DragOverState;
 
@@ -85,7 +93,7 @@ interface TimelineCoords {
 function elementTypeFromDrag({
 	dragData,
 }: {
-	dragData: TimelineDragData;
+	dragData: ElementDragData;
 }): ElementType {
 	switch (dragData.type) {
 		case "text":
@@ -159,6 +167,13 @@ export class DragDropController {
 		return this.state.kind === "over" ? this.state.dropTarget : null;
 	}
 
+	/** The clip whose start would receive the transition being dragged. */
+	get transitionDropElementId(): string | null {
+		return this.state.kind === "over"
+			? (this.state.transitionTarget?.cut.incoming.id ?? null)
+			: null;
+	}
+
 	get dragElementType(): ElementType | null {
 		return this.state.kind === "over" ? this.state.elementType : null;
 	}
@@ -200,6 +215,13 @@ export class DragDropController {
 			if (hasFiles && isExternal) {
 				this.setOver({ dropTarget: null, elementType: null });
 			}
+			return;
+		}
+
+		if (dragData.type === "transition") {
+			const transitionTarget = this.findCutAt({ coords });
+			this.setOver({ dropTarget: null, elementType: null, transitionTarget });
+			event.dataTransfer.dropEffect = "copy";
 			return;
 		}
 
@@ -251,9 +273,23 @@ export class DragDropController {
 		if (!dragData && !hasFiles) return;
 
 		const currentTarget = this.dropTarget;
+		const transitionTarget =
+			this.state.kind === "over" ? this.state.transitionTarget : null;
 		this.setIdle();
 
 		try {
+			if (dragData?.type === "transition") {
+				if (!transitionTarget) {
+					toast.info(NO_CUT_MESSAGE);
+					return;
+				}
+				this.config.applyTransition({
+					target: transitionTarget,
+					type: dragData.transitionType,
+				});
+				return;
+			}
+
 			if (dragData) {
 				if (!currentTarget) return;
 				this.executeAssetDrop({ target: currentTarget, dragData });
@@ -276,10 +312,28 @@ export class DragDropController {
 
 	// --- Private ---
 
-	private setOver(state: {
-		dropTarget: DropTarget | null;
-		elementType: ElementType | null;
-	}): void {
+	/** The closest cut of the clip under the mouse. */
+	private findCutAt({ coords }: { coords: TimelineCoords }): TrackCut | null {
+		const tracks = orderedTracks({ sceneTracks: this.config.getSceneTracks() });
+		const hit = getTrackAtY({ mouseY: coords.mouseY, tracks });
+		const track = hit ? tracks[hit.trackIndex] : undefined;
+		if (track?.type !== "video") return null;
+
+		const time =
+			(coords.mouseX /
+				(BASE_TIMELINE_PIXELS_PER_SECOND * this.config.zoomLevel)) *
+			TICKS_PER_SECOND;
+		const [closest] = findCuts({ elements: track.elements })
+			.filter(
+				({ outgoing, incoming }) =>
+					time >= outgoing.startTime &&
+					time < incoming.startTime + incoming.duration,
+			)
+			.sort((a, b) => Math.abs(a.time - time) - Math.abs(b.time - time));
+		return closest ? { trackId: track.id, cut: closest } : null;
+	}
+
+	private setOver(state: Omit<DragOverState, "kind">): void {
 		this.state = { kind: "over", ...state };
 		this.notify();
 	}
@@ -356,7 +410,7 @@ export class DragDropController {
 		dragData,
 	}: {
 		target: DropTarget;
-		dragData: TimelineDragData;
+		dragData: ElementDragData;
 	}): void {
 		switch (dragData.type) {
 			case "text":

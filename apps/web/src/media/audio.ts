@@ -234,7 +234,7 @@ async function resolveAudioBufferForElement({
 
 		const response = await fetch(element.sourceUrl);
 		if (!response.ok) {
-			throw new Error(`Library audio fetch failed: ${response.status}`);
+			throw new Error(`Não foi possível carregar o som: ${response.status}`);
 		}
 
 		const arrayBuffer = await response.arrayBuffer();
@@ -373,7 +373,7 @@ async function fetchLibraryAudioSource({
 	try {
 		const response = await fetch(element.sourceUrl);
 		if (!response.ok) {
-			throw new Error(`Library audio fetch failed: ${response.status}`);
+			throw new Error(`Não foi possível carregar o som: ${response.status}`);
 		}
 
 		const blob = await response.blob();
@@ -409,7 +409,7 @@ async function fetchLibraryAudioClip({
 	try {
 		const response = await fetch(element.sourceUrl);
 		if (!response.ok) {
-			throw new Error(`Library audio fetch failed: ${response.status}`);
+			throw new Error(`Não foi possível carregar o som: ${response.status}`);
 		}
 
 		const blob = await response.blob();

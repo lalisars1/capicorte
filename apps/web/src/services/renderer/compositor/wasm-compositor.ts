@@ -64,7 +64,7 @@ class WasmCompositor {
 
 	getCanvas(): HTMLCanvasElement {
 		if (!this.canvas) {
-			throw new Error("Compositor is not initialized");
+			throw new Error("O gerador de imagem não iniciou");
 		}
 		return this.canvas;
 	}

@@ -48,7 +48,7 @@ export function renderThumbnailDataUrl({
 	const context = canvas.getContext("2d");
 
 	if (!context) {
-		throw new Error("Could not get canvas context");
+		throw new Error("Não foi possível desenhar a miniatura");
 	}
 
 	draw({ context, width: size.width, height: size.height });

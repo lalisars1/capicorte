@@ -1,4 +1,6 @@
-import type { SceneTracks, TimelineTrack } from "@/timeline";
+import type { SceneTracks, TimelineElement, TimelineTrack } from "@/timeline";
+import { findTransitions } from "@/transitions";
+import type { NodeTransition, VisualNode } from "./nodes/visual-node";
 import type { MediaAsset } from "@/media/types";
 import { RootNode } from "./nodes/root-node";
 import { VideoNode } from "./nodes/video-node";
@@ -30,13 +32,61 @@ function getVisibleSortedElements({ track }: { track: TimelineTrack }) {
 		});
 }
 
+interface TrackTransitions {
+	byElement: Map<string, NodeTransition[]>;
+	streams: Map<string, number>;
+	/** The two sides only know each other after both nodes exist. */
+	link: (args: { nodes: Map<string, VisualNode> }) => void;
+}
+
+function getTrackTransitions({
+	elements,
+	isMainTrack,
+}: {
+	elements: TimelineElement[];
+	isMainTrack: boolean;
+}): TrackTransitions {
+	const byElement = new Map<string, NodeTransition[]>();
+	const streams = new Map<string, number>();
+	const pairs: Array<{ elementId: string; side: NodeTransition }> = [];
+
+	for (const found of findTransitions({ elements })) {
+		const { type, startTime, duration, outgoing, incoming } = found;
+		const base = { type, startTime, duration, partner: null, isMainTrack };
+		const sides = [
+			{ element: outgoing, other: incoming, role: "out" as const },
+			{ element: incoming, other: outgoing, role: "in" as const },
+		];
+		for (const { element, other, role } of sides) {
+			const side: NodeTransition = { ...base, role };
+			byElement.set(element.id, [...(byElement.get(element.id) ?? []), side]);
+			pairs.push({ elementId: other.id, side });
+		}
+		if (outgoing.mediaId === incoming.mediaId) {
+			streams.set(incoming.id, 1 - (streams.get(outgoing.id) ?? 0));
+		}
+	}
+
+	return {
+		byElement,
+		streams,
+		link: ({ nodes }) => {
+			for (const { elementId, side } of pairs) {
+				side.partner = nodes.get(elementId) ?? null;
+			}
+		},
+	};
+}
+
 function buildTrackNodes({
 	tracks,
+	mainTrackId,
 	mediaMap,
 	canvasSize,
 	isPreview,
 }: {
 	tracks: TimelineTrack[];
+	mainTrackId: string;
 	mediaMap: Map<string, MediaAsset>;
 	canvasSize: TCanvasSize;
 	isPreview?: boolean;
@@ -45,6 +95,11 @@ function buildTrackNodes({
 
 	for (const track of tracks) {
 		const elements = getVisibleSortedElements({ track });
+		const { byElement, streams, link } = getTrackTransitions({
+			elements,
+			isMainTrack: track.id === mainTrackId,
+		});
+		const clipNodes = new Map<string, VisualNode>();
 
 		for (const element of elements) {
 			if (element.type === "effect") {
@@ -66,44 +121,49 @@ function buildTrackNodes({
 				}
 
 				if (element.type === "video" && mediaAsset.type === "video") {
-					nodes.push(
-						new VideoNode({
-							mediaId: mediaAsset.id,
-							url: mediaAsset.url,
-							file: mediaAsset.file,
-							duration: element.duration,
-							timeOffset: element.startTime,
-							trimStart: element.trimStart,
-							trimEnd: element.trimEnd,
-							retime: element.retime,
-							transform: buildTransformFromParams({ params: element.params }),
-							animations: element.animations,
-							opacity: readOpacityFromParams({ params: element.params }),
-							blendMode: readBlendModeFromParams({ params: element.params }),
-							effects: element.effects ?? [],
-							masks: element.masks ?? [],
-						}),
-					);
+					const node = new VideoNode({
+						mediaId: mediaAsset.id,
+						url: mediaAsset.url,
+						file: mediaAsset.file,
+						duration: element.duration,
+						timeOffset: element.startTime,
+						trimStart: element.trimStart,
+						trimEnd: element.trimEnd,
+						retime: element.retime,
+						transform: buildTransformFromParams({ params: element.params }),
+						animations: element.animations,
+						opacity: readOpacityFromParams({ params: element.params }),
+						blendMode: readBlendModeFromParams({ params: element.params }),
+						effects: element.effects ?? [],
+						masks: element.masks ?? [],
+						transitions: byElement.get(element.id),
+						stream: streams.get(element.id),
+						isOpaque: true,
+					});
+					clipNodes.set(element.id, node);
+					nodes.push(node);
 				}
 				if (element.type === "image" && mediaAsset.type === "image") {
-					nodes.push(
-						new ImageNode({
-							url: mediaAsset.url,
-							duration: element.duration,
-							timeOffset: element.startTime,
-							trimStart: element.trimStart,
-							trimEnd: element.trimEnd,
-							transform: buildTransformFromParams({ params: element.params }),
-							animations: element.animations,
-							opacity: readOpacityFromParams({ params: element.params }),
-							blendMode: readBlendModeFromParams({ params: element.params }),
-							effects: element.effects ?? [],
-							masks: element.masks ?? [],
-							...(isPreview && {
-								maxSourceSize: PREVIEW_MAX_IMAGE_SIZE,
-							}),
+					const node = new ImageNode({
+						url: mediaAsset.url,
+						duration: element.duration,
+						timeOffset: element.startTime,
+						trimStart: element.trimStart,
+						trimEnd: element.trimEnd,
+						transform: buildTransformFromParams({ params: element.params }),
+						animations: element.animations,
+						opacity: readOpacityFromParams({ params: element.params }),
+						blendMode: readBlendModeFromParams({ params: element.params }),
+						effects: element.effects ?? [],
+						masks: element.masks ?? [],
+						transitions: byElement.get(element.id),
+						isOpaque: mediaAsset.file.type === "image/jpeg",
+						...(isPreview && {
+							maxSourceSize: PREVIEW_MAX_IMAGE_SIZE,
 						}),
-					);
+					});
+					clipNodes.set(element.id, node);
+					nodes.push(node);
 				}
 			}
 
@@ -160,6 +220,8 @@ function buildTrackNodes({
 				);
 			}
 		}
+
+		link({ nodes: clipNodes });
 	}
 
 	return nodes;
@@ -180,6 +242,10 @@ function buildBlurBackgroundNodes({
 
 	const nodes: AnyBaseNode[] = [];
 	const elements = getVisibleSortedElements({ track });
+	const { byElement, streams } = getTrackTransitions({
+		elements,
+		isMainTrack: true,
+	});
 
 	for (const element of elements) {
 		if (element.type !== "video" && element.type !== "image") {
@@ -207,6 +273,8 @@ function buildBlurBackgroundNodes({
 				trimEnd: element.trimEnd,
 				retime: element.type === "video" ? element.retime : undefined,
 				blurIntensity,
+				transitions: byElement.get(element.id),
+				stream: streams.get(element.id),
 			}),
 		);
 	}
@@ -243,6 +311,7 @@ export function buildScene({
 
 	const allNodes = buildTrackNodes({
 		tracks: orderedTracksBottomToTop,
+		mainTrackId: tracks.main.id,
 		mediaMap,
 		canvasSize,
 		isPreview,

@@ -6,6 +6,7 @@ import type { TimelineTrack } from "@/timeline";
 import type { TimelineElement as TimelineElementType } from "@/timeline";
 import { TIMELINE_LAYERS } from "./layers";
 import type { ElementDragView } from "@/timeline";
+import { TransitionMarkers } from "@/transitions/components/transition-markers";
 
 interface TimelineTrackContentProps {
 	track: TimelineTrack;
@@ -31,6 +32,7 @@ interface TimelineTrackContentProps {
 	onTrackMouseUp?: (event: React.MouseEvent) => void;
 	shouldIgnoreClick?: () => boolean;
 	targetElementId?: string | null;
+	transitionDropElementId?: string | null;
 }
 
 export function TimelineTrackContent({
@@ -44,6 +46,7 @@ export function TimelineTrackContent({
 	onTrackMouseUp,
 	shouldIgnoreClick,
 	targetElementId = null,
+	transitionDropElementId = null,
 }: TimelineTrackContentProps) {
 	const { isElementSelected } = useElementSelection();
 
@@ -107,6 +110,13 @@ export function TimelineTrackContent({
 							/>
 						);
 					})
+				)}
+				{track.type === "video" && dragView.kind === "idle" && (
+					<TransitionMarkers
+						track={track}
+						zoomLevel={zoomLevel}
+						dropElementId={transitionDropElementId}
+					/>
 				)}
 			</div>
 		</div>

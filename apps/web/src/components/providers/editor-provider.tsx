@@ -73,7 +73,7 @@ export function EditorProvider({ projectId, children }: EditorProviderProps) {
 						setError(wasmPanic);
 					} else {
 						setError(
-							err instanceof Error ? err.message : "Failed to load project",
+							err instanceof Error ? err.message : "Não foi possível carregar o projeto",
 						);
 					}
 					setIsLoading(false);
