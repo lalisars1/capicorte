@@ -34,6 +34,8 @@ for (const d of Object.keys(root.dependencies)) visit(d, web, false);
 const npm = packages.size;
 const meta = JSON.parse(execFileSync("cargo", ["metadata", "--format-version", "1", "--offline", "--filter-platform", "x86_64-pc-windows-msvc", "--manifest-path", web + "/src-tauri/Cargo.toml"], { maxBuffer: 1 << 28, encoding: "utf8" }));
 for (const p of meta.packages) if (p.source) packages.set(`${p.name} ${p.version} (Rust)`, { license: p.license ?? "?", url: p.repository ?? "", text: text(path.dirname(p.manifest_path)) });
+const copied = path.join(web, "src/transitions/gl-transitions");
+packages.set("gl-transitions", { license: "MIT", url: "https://github.com/gl-transitions/gl-transitions", text: text(copied) });
 const byText = new Map();
 let body = "LICENÇAS DE TERCEIROS\n\nComponentes de código aberto usados pelo Capicorte.\n\n";
 for (const [name, p] of [...packages].sort((a, b) => a[0].localeCompare(b[0]))) {

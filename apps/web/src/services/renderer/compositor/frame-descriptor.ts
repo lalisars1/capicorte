@@ -7,10 +7,12 @@ import { createCanvasSurface } from "../canvas-utils";
 import { identityKey, withCanvasEffects } from "../canvas-effects";
 import {
 	coversOnCanvas,
+	getMixArea,
 	getTransitionLook,
 	type TransitionLook,
 } from "../transition-look";
 import { effectsRegistry } from "@/effects";
+import { isMixTransition, type MixTransitionType } from "@/transitions";
 import type { CanvasEffectInstance } from "@/effects/types";
 import { BlurBackgroundNode } from "../nodes/blur-background-node";
 import { ColorNode } from "../nodes/color-node";
@@ -35,6 +37,7 @@ import type {
 	QuadTransformDescriptor,
 	TextureCanvasDrawFn,
 	TextureUploadDescriptor,
+	TransitionMixDescriptor,
 } from "./types";
 import { DEFAULT_GRAPHIC_SOURCE_SIZE } from "@/graphics";
 
@@ -47,8 +50,11 @@ export async function buildFrameDescriptor({
 }): Promise<{
 	frame: FrameDescriptor;
 	textures: TextureUploadDescriptor[];
+	/** In the order they must be drawn, before the frame. */
+	mixes: TransitionMixDescriptor[];
 }> {
 	const items: FrameItemDescriptor[] = [];
+	const mixes: TransitionMixDescriptor[] = [];
 	const textures = new Map<string, TextureUploadDescriptor>();
 
 	await collectNode({
@@ -57,6 +63,7 @@ export async function buildFrameDescriptor({
 		path: "root",
 		items,
 		textures,
+		mixes,
 	});
 
 	incrementCounter({ name: "frameItems", by: items.length });
@@ -72,6 +79,7 @@ export async function buildFrameDescriptor({
 			items,
 		},
 		textures: [...textures.values()],
+		mixes,
 	};
 }
 
@@ -81,21 +89,41 @@ async function collectNode({
 	path,
 	items,
 	textures,
+	mixes,
 }: {
 	node: AnyBaseNode;
 	renderer: CanvasRenderer;
 	path: string;
 	items: FrameItemDescriptor[];
 	textures: Map<string, TextureUploadDescriptor>;
+	mixes: TransitionMixDescriptor[];
 }): Promise<void> {
 	if (node instanceof RootNode) {
+		const mixed = new Set<AnyBaseNode>();
 		for (let index = 0; index < node.children.length; index++) {
+			const child = node.children[index];
+			if (mixed.has(child)) continue;
+			const childPath = `${path}:${index}`;
+			const active = getActiveMix(child);
+			if (active) {
+				for (const clip of active.clips) mixed.add(clip.node);
+				await collectMix({
+					active,
+					renderer,
+					path: childPath,
+					items,
+					textures,
+					mixes,
+				});
+				continue;
+			}
 			await collectNode({
-				node: node.children[index],
+				node: child,
 				renderer,
-				path: `${path}:${index}`,
+				path: childPath,
 				items,
 				textures,
+				mixes,
 			});
 		}
 		return;
@@ -143,6 +171,7 @@ async function collectNode({
 				path,
 				items,
 				textures,
+				mixes,
 			});
 		}
 		if (passes.length > 0) {
@@ -223,6 +252,98 @@ async function collectNode({
 			textures,
 		});
 	}
+}
+
+type ClipNode = VideoNode | ImageNode;
+
+interface ActiveMix {
+	type: MixTransitionType;
+	progress: number;
+	clips: Array<{ node: ClipNode; role: "in" | "out" }>;
+}
+
+function getActiveMix(node: AnyBaseNode): ActiveMix | null {
+	if (!(node instanceof VideoNode || node instanceof ImageNode)) return null;
+	const active = node.resolved?.transition;
+	if (!active) return null;
+	const { type, role, partner } = active.transition;
+	if (!isMixTransition(type)) return null;
+	const clips: ActiveMix["clips"] = [{ node, role }];
+	if (partner instanceof VideoNode || partner instanceof ImageNode) {
+		clips.push({ node: partner, role: role === "in" ? "out" : "in" });
+	}
+	return { type, progress: active.progress, clips };
+}
+
+async function collectMix({
+	active: { type, progress, clips },
+	renderer,
+	path,
+	items,
+	textures,
+	mixes,
+}: {
+	active: ActiveMix;
+	renderer: CanvasRenderer;
+	path: string;
+	items: FrameItemDescriptor[];
+	textures: Map<string, TextureUploadDescriptor>;
+	mixes: TransitionMixDescriptor[];
+}): Promise<void> {
+	const sides: Record<"in" | "out", FrameItemDescriptor[]> = {
+		in: [],
+		out: [],
+	};
+	const transforms: QuadTransformDescriptor[] = [];
+	for (const { node, role } of clips) {
+		if (!node.resolved) continue;
+		const { sourceWidth, sourceHeight } = node.resolved;
+		transforms.push(
+			computeVisualTransform({
+				renderer,
+				resolved: node.resolved,
+				sourceWidth,
+				sourceHeight,
+			}),
+		);
+		await collectVisualSourceNode({
+			node,
+			renderer,
+			path: `${path}:${role}`,
+			items: sides[role],
+			textures,
+		});
+	}
+	const area = getMixArea({ transforms, canvas: renderer });
+	if (!area) return;
+
+	const textureId = `${path}:transition`;
+	mixes.push({
+		textureId,
+		type,
+		progress,
+		area,
+		below: [...items],
+		from: sides.out,
+		to: sides.in,
+	});
+	items.push({
+		type: "layer",
+		textureId,
+		transform: {
+			centerX: area.x + area.width / 2,
+			centerY: area.y + area.height / 2,
+			width: area.width,
+			height: area.height,
+			rotationDegrees: 0,
+			flipX: false,
+			flipY: false,
+		},
+		opacity: 1,
+		blendMode: "normal",
+		effectPassGroups: [],
+		mask: null,
+	});
 }
 
 async function collectVisualSourceNode({
@@ -366,9 +487,11 @@ function resolveTransitionLook({
 	transform: QuadTransformDescriptor;
 }): TransitionLook {
 	const active = node.resolved?.transition;
-	if (!active) return { transform, opacity: 1, black: 0, clip: null };
+	const plain = { transform, opacity: 1, black: 0, clip: null };
+	if (!active) return plain;
 
 	const { type, role, partner, isMainTrack } = active.transition;
+	if (isMixTransition(type)) return plain;
 	const partnerState = partner?.resolved as
 		| ResolvedVisualSourceNodeState
 		| null
@@ -770,18 +893,21 @@ function applySceneCanvasEffect({
 	path,
 	items,
 	textures,
+	mixes,
 }: {
 	effect: CanvasEffectInstance;
 	renderer: CanvasRenderer;
 	path: string;
 	items: FrameItemDescriptor[];
 	textures: Map<string, TextureUploadDescriptor>;
+	mixes: TransitionMixDescriptor[];
 }) {
 	const definition = effectsRegistry.get(effect.type).canvas;
 	if (!definition) return;
 
 	if (definition.filter || definition.pixelSize) {
-		for (const item of items) {
+		const mixedItems = mixes.flatMap(({ from, to }) => [...from, ...to]);
+		for (const item of [...items, ...mixedItems]) {
 			if (item.type !== "layer") continue;
 			const texture = textures.get(item.textureId);
 			if (!texture) continue;

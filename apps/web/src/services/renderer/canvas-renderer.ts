@@ -55,7 +55,7 @@ export class CanvasRenderer {
 			name: "resolve",
 			fn: () => resolveRenderTree({ node, renderer: this, time }),
 		});
-		const { frame, textures } = await measureSpanAsync({
+		const { frame, textures, mixes } = await measureSpanAsync({
 			name: "buildFrame",
 			fn: () => buildFrameDescriptor({ node, renderer: this }),
 		});
@@ -67,6 +67,14 @@ export class CanvasRenderer {
 			name: "syncTextures",
 			fn: () => wasmCompositor.syncTextures(textures),
 		});
+		if (mixes.length > 0) {
+			measureSpanSync({
+				name: "renderMixes",
+				fn: () => {
+					for (const mix of mixes) wasmCompositor.renderMix({ frame, mix });
+				},
+			});
+		}
 		measureSpanSync({
 			name: "renderFrame",
 			fn: () => wasmCompositor.render(frame),

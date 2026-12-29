@@ -18,7 +18,7 @@ O QUE TEM NESTA VERSÃO
 - Editor de vídeo em português, em janela própria e sem login.
 - Corte de fotos manual e automático, com um clique.
 - Efeitos em fotos e vídeos: preto e branco, sépia, vinheta, TV antiga e outros.
-- Transições entre clipes: dissolver, escurecer, deslizar, zoom e cortina.
+- 29 transições entre clipes: dissolver, zoom rápido, falha digital, cubo, papel rasgado, vidro quebrado e outras.
 - Troca de resolução (480p a 4K) e de proporção durante a edição.
 - 35 efeitos sonoros que funcionam sem internet.
 - Extração do áudio de vídeos, ou troca do vídeo só pelo som.

@@ -11,7 +11,7 @@ Editor de vídeo gratuito para Windows, em português e com código aberto. Func
 - Edição em linha do tempo, com texto, efeitos, máscaras e legendas
 - Corte de fotos manual e automático, com um clique
 - Efeitos em fotos e vídeos: preto e branco, sépia, vinheta, TV antiga e outros
-- Transições entre clipes: dissolver, escurecer, deslizar, zoom e cortina
+- 29 transições entre clipes: dissolver, zoom rápido, falha digital, cubo, papel rasgado, vidro quebrado e outras
 - Troca de resolução (480p a 4K) e de proporção durante a edição
 - 35 efeitos sonoros que funcionam sem internet
 - Extração do áudio de vídeos, ou troca do vídeo só pelo som
@@ -65,5 +65,7 @@ O app só aceita atualizações assinadas com a chave privada do projeto, que n�
 O Capicorte foi feito com base no [OpenCut Classic](https://github.com/opencut-app/opencut-classic). Ele não é um produto do OpenCut e não tem ligação com a equipe dele. O código usa a [licença MIT](LICENSE).
 
 O app usa a biblioteca [SoundTouchJS](https://github.com/cutterbl/SoundTouchJS) 0.3.0, coberta pela GNU LGPL 2.1. O código e a licença dela estão em [`third-party/soundtouchjs`](third-party/soundtouchjs). Para usar uma versão modificada, troque os arquivos em `node_modules/soundtouchjs` depois do `bun install` e compile o app de novo.
+
+24 das transições vêm do projeto [GL Transitions](https://github.com/gl-transitions/gl-transitions), com licença MIT. O código, a licença e os nomes dos autores estão em [`apps/web/src/transitions/gl-transitions`](apps/web/src/transitions/gl-transitions).
 
 As licenças dos outros componentes acompanham cada versão, no arquivo `LICENCAS-DE-TERCEIROS.txt`.

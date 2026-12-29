@@ -9,6 +9,7 @@ import { getVideoSourceSeconds } from "@/services/renderer/resolve";
 import { buildScene } from "@/services/renderer/scene-builder";
 import {
 	coversOnCanvas,
+	getMixArea,
 	getTransitionLook,
 } from "@/services/renderer/transition-look";
 import type { SceneTracks, VideoElement } from "@/timeline";
@@ -16,9 +17,13 @@ import {
 	buildTransition,
 	findCuts,
 	findTransitions,
+	isMixTransition,
+	LAYER_TRANSITIONS,
 	TRANSITIONS,
 	type ClipTransition,
+	type LayerTransitionType,
 } from "@/transitions";
+import { GL_TRANSITIONS } from "@/transitions/gl-transitions/shaders";
 import { mediaTime, TICKS_PER_SECOND, ZERO_MEDIA_TIME } from "@/wasm";
 
 const seconds = (value: number) =>
@@ -124,7 +129,7 @@ describe("where transitions play", () => {
 
 describe("how the clips look", () => {
 	const lookAt = (
-		type: ClipTransition["type"],
+		type: LayerTransitionType,
 		role: "in" | "out",
 		progress: number,
 	) =>
@@ -138,7 +143,7 @@ describe("how the clips look", () => {
 			canvas,
 		});
 
-	test.each(TRANSITIONS.map(({ type }) => [type]))(
+	test.each(LAYER_TRANSITIONS.map(({ type }) => [type]))(
 		"%s starts on the first clip and ends on the second",
 		(type) => {
 			const isHidden = (role: "in" | "out", progress: number) => {
@@ -195,6 +200,32 @@ describe("how the clips look", () => {
 				canvas,
 			}),
 		).toBe(false);
+	});
+});
+
+describe("transitions that mix the pictures", () => {
+	test("every one of them is on the list, once", () => {
+		const listed = TRANSITIONS.map(({ type }) => type);
+		expect(new Set(listed).size).toBe(listed.length);
+		expect(listed.filter(isMixTransition).sort().join()).toBe(
+			Object.keys(GL_TRANSITIONS).sort().join(),
+		);
+		expect(isMixTransition("dissolve")).toBe(false);
+	});
+
+	test("take the part of the canvas that the clips take", () => {
+		const small = { ...full, centerX: 200, width: 100, height: 50 };
+		const area = (...transforms: (typeof full)[]) =>
+			getMixArea({ transforms, canvas });
+		expect(area(full, small)).toEqual({ x: 0, y: 0, width: 1000, height: 500 });
+		expect(area(small)).toEqual({ x: 150, y: 225, width: 100, height: 50 });
+		expect(area({ ...small, centerX: 0 })).toEqual({
+			x: 0,
+			y: 225,
+			width: 50,
+			height: 50,
+		});
+		expect(area({ ...small, centerX: 2000 })).toBeNull();
 	});
 });
 

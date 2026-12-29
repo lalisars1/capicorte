@@ -1,7 +1,9 @@
 import type { ImageElement, TimelineElement, VideoElement } from "@/timeline";
 import { type MediaTime, roundMediaTime, TICKS_PER_SECOND } from "@/wasm";
+import { GL_TRANSITIONS } from "./gl-transitions/shaders";
 
-export const TRANSITIONS = [
+/** These move, cut or fade each clip on its own. */
+export const LAYER_TRANSITIONS = [
 	{ type: "dissolve", name: "Dissolver" },
 	{ type: "fade", name: "Escurecer" },
 	{ type: "slide", name: "Deslizar" },
@@ -9,7 +11,84 @@ export const TRANSITIONS = [
 	{ type: "wipe", name: "Cortina" },
 ] as const;
 
-export type TransitionType = (typeof TRANSITIONS)[number]["type"];
+export type LayerTransitionType = (typeof LAYER_TRANSITIONS)[number]["type"];
+/** These mix the pictures of the two clips pixel by pixel. */
+export type MixTransitionType = keyof typeof GL_TRANSITIONS;
+export type TransitionType = LayerTransitionType | MixTransitionType;
+
+export interface TransitionOption {
+	type: TransitionType;
+	name: string;
+}
+
+export const TRANSITION_GROUPS: ReadonlyArray<{
+	name: string;
+	items: readonly TransitionOption[];
+}> = [
+	{ name: "Básicas", items: LAYER_TRANSITIONS },
+	{
+		name: "Movimento",
+		items: [
+			{ type: "cross-zoom", name: "Zoom rápido" },
+			{ type: "whip-pan", name: "Chicote" },
+			{ type: "camera-shake", name: "Tremida" },
+			{ type: "swirl", name: "Redemoinho" },
+		],
+	},
+	{
+		name: "Digital e retrô",
+		items: [
+			{ type: "glitch-displace", name: "Falha digital" },
+			{ type: "vhs-tracking", name: "Fita VHS" },
+			{ type: "tv-turn-off", name: "TV desligando" },
+			{ type: "pixelize", name: "Pixels" },
+		],
+	},
+	{
+		name: "Formas",
+		items: [
+			{ type: "circle-open", name: "Círculo" },
+			{ type: "clock-wipe", name: "Relógio" },
+			{ type: "heart-wipe", name: "Coração" },
+			{ type: "window-blinds", name: "Persiana" },
+			{ type: "random-squares", name: "Quadradinhos" },
+		],
+	},
+	{
+		name: "3D e papel",
+		items: [
+			{ type: "cube", name: "Cubo" },
+			{ type: "book-flip", name: "Livro" },
+			{ type: "doorway", name: "Porta" },
+			{ type: "paper-tear", name: "Papel rasgado" },
+		],
+	},
+	{
+		name: "Luz e filme",
+		items: [
+			{ type: "film-burn", name: "Filme queimado" },
+			{ type: "lens-flare", name: "Luz de lente" },
+			{ type: "light-streaks", name: "Rastros de luz" },
+		],
+	},
+	{
+		name: "Natureza e impacto",
+		items: [
+			{ type: "ink-bleed", name: "Tinta" },
+			{ type: "water-drop", name: "Gota d'água" },
+			{ type: "ripple", name: "Ondas" },
+			{ type: "shatter", name: "Vidro quebrado" },
+		],
+	},
+];
+
+export const TRANSITIONS = TRANSITION_GROUPS.flatMap(({ items }) => items);
+
+export function isMixTransition(
+	type: TransitionType,
+): type is MixTransitionType {
+	return Object.hasOwn(GL_TRANSITIONS, type);
+}
 
 /** Saved on the clip that comes in. It only plays while the two clips touch. */
 export interface ClipTransition {

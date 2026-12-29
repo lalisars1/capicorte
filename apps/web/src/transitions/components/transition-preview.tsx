@@ -1,4 +1,5 @@
-import type { TransitionType } from "@/transitions";
+import { isMixTransition, type TransitionType } from "@/transitions";
+import { MixPreview } from "./mix-preview";
 
 // Still in the middle of the change, and moving while the mouse is over it
 const STYLES = `
@@ -25,6 +26,8 @@ const STYLES = `
 `;
 
 export function TransitionPreview({ type }: { type: TransitionType }) {
+	if (isMixTransition(type)) return <MixPreview type={type} />;
+
 	return (
 		<>
 			<style href="transition-preview" precedence="default">

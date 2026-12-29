@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { DraggableItem } from "@/components/editor/panels/assets/draggable-item";
 import { PanelView } from "@/components/editor/panels/assets/views/base-panel";
 import { useEditor } from "@/editor/use-editor";
-import { TRANSITIONS, type TransitionType } from "@/transitions";
+import { TRANSITION_GROUPS, type TransitionType } from "@/transitions";
 import {
 	applyTransition,
 	findTargetCuts,
@@ -30,25 +30,34 @@ export function TransitionsView() {
 				Arraste até o encontro de dois clipes, ou clique no + para usar o corte
 				mais perto. Na linha do tempo, clique na transição para mudar a duração.
 			</p>
-			<div
-				className="grid gap-2"
-				style={{ gridTemplateColumns: "repeat(auto-fill, minmax(96px, 1fr))" }}
-			>
-				{TRANSITIONS.map(({ type, name }) => (
-					<DraggableItem
-						key={type}
-						name={name}
-						preview={<TransitionPreview type={type} />}
-						dragData={{
-							id: type,
-							name,
-							type: "transition",
-							transitionType: type,
-						}}
-						onAddToTimeline={() => handleAdd({ type })}
-						aspectRatio={1}
-						containerClassName="w-full"
-					/>
+			<div className="flex flex-col gap-4">
+				{TRANSITION_GROUPS.map((group) => (
+					<section key={group.name} aria-label={group.name}>
+						<h3 className="px-0.5 pb-2 text-xs font-medium">{group.name}</h3>
+						<div
+							className="grid gap-2"
+							style={{
+								gridTemplateColumns: "repeat(auto-fill, minmax(96px, 1fr))",
+							}}
+						>
+							{group.items.map(({ type, name }) => (
+								<DraggableItem
+									key={type}
+									name={name}
+									preview={<TransitionPreview type={type} />}
+									dragData={{
+										id: type,
+										name,
+										type: "transition",
+										transitionType: type,
+									}}
+									onAddToTimeline={() => handleAdd({ type })}
+									aspectRatio={1}
+									containerClassName="w-full"
+								/>
+							))}
+						</div>
+					</section>
 				))}
 			</div>
 		</PanelView>

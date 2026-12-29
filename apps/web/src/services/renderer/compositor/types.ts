@@ -1,5 +1,7 @@
 import type { BlendMode } from "@/rendering";
 import type { EffectPass } from "@/effects/types";
+import type { MixTransitionType } from "@/transitions";
+import type { MixArea } from "../transition-mixer";
 
 export type FrameDescriptor = {
 	width: number;
@@ -24,6 +26,20 @@ export type FrameItemDescriptor =
 			type: "sceneEffect";
 			effectPassGroups: EffectPass[][];
 	  };
+
+/**
+ * A transition that needs the finished pictures of both clips. Each side is
+ * drawn over what is below, and the result becomes the texture of a layer.
+ */
+export type TransitionMixDescriptor = {
+	textureId: string;
+	type: MixTransitionType;
+	progress: number;
+	area: MixArea;
+	below: FrameItemDescriptor[];
+	from: FrameItemDescriptor[];
+	to: FrameItemDescriptor[];
+};
 
 export type QuadTransformDescriptor = {
 	centerX: number;

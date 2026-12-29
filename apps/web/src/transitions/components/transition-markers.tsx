@@ -1,7 +1,7 @@
 "use client";
 
 import { Blend, Trash2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/popover";
 import { Slider } from "@/components/ui/slider";
 import { useEditor } from "@/editor/use-editor";
+import { transitionMixer } from "@/services/renderer/transition-mixer";
 import { timelineTimeToPixels, type VideoTrack } from "@/timeline";
 import { TIMELINE_TRACK_HEIGHTS_PX } from "@/timeline/components/layout";
 import {
@@ -18,8 +19,9 @@ import {
 	findCuts,
 	findTransitions,
 	getTransitionName,
+	isMixTransition,
 	MIN_TRANSITION_DURATION,
-	TRANSITIONS,
+	TRANSITION_GROUPS,
 	type ActiveTransition,
 } from "@/transitions";
 import { applyTransition } from "@/transitions/actions";
@@ -101,6 +103,11 @@ function TransitionMarker({
 		MARKER_MIN_WIDTH_PX,
 	);
 	const name = getTransitionName({ type });
+
+	// Otherwise the first time it plays would stutter
+	useEffect(() => {
+		if (isMixTransition(type)) void transitionMixer.prepare({ type });
+	}, [type]);
 
 	const saveDuration = (value: number) => {
 		setDraft(null);
@@ -225,24 +232,38 @@ function TransitionMarker({
 					}
 				}}
 			>
-				<div className="grid grid-cols-2 gap-1">
-					{TRANSITIONS.map((option) => (
-						<Button
-							key={option.type}
-							size="sm"
-							variant={option.type === type ? "secondary" : "ghost"}
-							aria-pressed={option.type === type}
-							className="justify-start"
-							onClick={() =>
-								applyTransition({
-									editor,
-									targets: [{ trackId, cut: transition }],
-									type: option.type,
-								})
-							}
-						>
-							{option.name}
-						</Button>
+				<div className="-mx-1 flex max-h-56 flex-col gap-2 overflow-y-auto px-1">
+					{TRANSITION_GROUPS.map((group) => (
+						<section key={group.name} aria-label={group.name}>
+							<h3 className="text-muted-foreground pb-1 text-xs">
+								{group.name}
+							</h3>
+							<div className="grid grid-cols-2 gap-1">
+								{group.items.map((option) => (
+									<Button
+										key={option.type}
+										ref={(button) => {
+											if (option.type === type) {
+												button?.scrollIntoView({ block: "nearest" });
+											}
+										}}
+										size="sm"
+										variant={option.type === type ? "secondary" : "ghost"}
+										aria-pressed={option.type === type}
+										className="justify-start"
+										onClick={() =>
+											applyTransition({
+												editor,
+												targets: [{ trackId, cut: transition }],
+												type: option.type,
+											})
+										}
+									>
+										{option.name}
+									</Button>
+								))}
+							</div>
+						</section>
 					))}
 				</div>
 				<div className="flex items-center gap-3">

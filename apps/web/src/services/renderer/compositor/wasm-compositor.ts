@@ -17,7 +17,9 @@ import type {
 	FrameDescriptor,
 	RenderedTextureDescriptor,
 	TextureUploadDescriptor,
+	TransitionMixDescriptor,
 } from "./types";
+import { transitionMixer } from "../transition-mixer";
 
 /**
  * One slot in the derived-texture cache. The OffscreenCanvas is persistent —
@@ -85,6 +87,33 @@ class WasmCompositor {
 				this.syncRenderedTexture(texture);
 			}
 		}
+	}
+
+	/** Draws a transition and leaves it ready for the frame that shows it. */
+	renderMix({
+		frame,
+		mix,
+	}: {
+		frame: FrameDescriptor;
+		mix: TransitionMixDescriptor;
+	}) {
+		const { textureId, type, progress, area, below } = mix;
+		for (const side of ["from", "to"] as const) {
+			renderFrame({ ...frame, items: [...below, ...mix[side]] });
+			// Only readable until the end of the current task
+			transitionMixer.setPicture({ side, source: this.getCanvas() });
+		}
+		const source = transitionMixer.mix({
+			type,
+			progress,
+			pictureWidth: frame.width,
+			pictureHeight: frame.height,
+			area,
+		});
+		const { width, height } = area;
+		uploadTexture({ id: textureId, source, width, height });
+		// Lets the next frame release it
+		this.cache.set(textureId, { kind: "external", source, width, height });
 	}
 
 	render(frame: FrameDescriptor) {

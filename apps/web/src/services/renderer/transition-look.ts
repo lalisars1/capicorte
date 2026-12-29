@@ -1,5 +1,6 @@
-import type { TransitionType } from "@/transitions";
+import type { LayerTransitionType } from "@/transitions";
 import type { QuadTransformDescriptor } from "./compositor/types";
+import type { MixArea } from "./transition-mixer";
 
 export type TransitionRole = "in" | "out";
 
@@ -59,6 +60,27 @@ export function coversOnCanvas({
 	);
 }
 
+/** The part of the canvas that the clips take, or null when it is empty. */
+export function getMixArea({
+	transforms,
+	canvas,
+}: {
+	transforms: QuadTransformDescriptor[];
+	canvas: Size;
+}): MixArea | null {
+	const bounds = transforms.map(getBounds);
+	// A clip that fits exactly must not take one more line because of rounding
+	const start = (values: number[]) =>
+		Math.max(0, Math.floor(Math.min(...values) + 0.01));
+	const end = (values: number[], limit: number) =>
+		Math.min(limit, Math.ceil(Math.max(...values) - 0.01));
+	const x = start(bounds.map(({ left }) => left));
+	const y = start(bounds.map(({ top }) => top));
+	const width = end(bounds.map(({ right }) => right), canvas.width) - x;
+	const height = end(bounds.map(({ bottom }) => bottom), canvas.height) - y;
+	return width > 0 && height > 0 ? { x, y, width, height } : null;
+}
+
 function ease(value: number): number {
 	return value * value * (3 - 2 * value);
 }
@@ -87,7 +109,7 @@ export function getTransitionLook({
 	isCovered,
 	canvas,
 }: {
-	type: TransitionType;
+	type: LayerTransitionType;
 	role: TransitionRole;
 	progress: number;
 	transform: QuadTransformDescriptor;
