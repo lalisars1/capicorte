@@ -15,10 +15,11 @@ import {
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { formatStorageBytes } from "@/services/storage/quota";
+import { isLinux } from "@/site/desktop";
 import type { YoutubeChoice, YoutubeVideo } from "@/youtube/api";
 import { useYoutubeStore } from "@/youtube/store";
 
-const TOOLS_BYTES = 26_000_000;
+const TOOLS_MB = { windows: 26, linux: 44 };
 /** Good enough for most projects, without surprising anyone with gigabytes. */
 const DEFAULT_HEIGHT = 1080;
 
@@ -69,6 +70,7 @@ function InstallTools() {
 	const bytes = useYoutubeStore((state) => state.bytes);
 	const installTools = useYoutubeStore((state) => state.installTools);
 	const isInstalling = task === "installing";
+	const megabytes = isLinux() ? TOOLS_MB.linux : TOOLS_MB.windows;
 
 	return (
 		<div className="flex flex-col gap-3 text-sm">
@@ -77,11 +79,11 @@ function InstallTools() {
 				QuickJS.
 			</p>
 			<p className="text-muted-foreground text-xs">
-				Eles vêm das páginas oficiais no GitHub (cerca de 26 MB), ficam só na
-				pasta do Capicorte e não são instalados no Windows.
+				Eles vêm das páginas oficiais no GitHub (cerca de {megabytes} MB),
+				ficam só na pasta do Capicorte e não são instalados no sistema.
 			</p>
 			{isInstalling && (
-				<Progress value={Math.min(99, (bytes / TOOLS_BYTES) * 100)} />
+				<Progress value={Math.min(99, bytes / (megabytes * 10_000))} />
 			)}
 			<Button disabled={isInstalling} onClick={() => void installTools()}>
 				{isInstalling ? <Spinner /> : <Download className="size-4" />}

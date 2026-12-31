@@ -1,0 +1,70 @@
+name: Linux
+
+# Builds the Linux app and tries it on Arch, which CachyOS is based on.
+# Releases are signed and published from the computer that has the key.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["linux"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # An older system, so that the app also runs on ones that are not brand new
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.2.18
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libssl-dev librsvg2-dev
+      - run: bun install --frozen-lockfile
+      - run: bun run --cwd apps/web build:desktop:web
+      - name: App
+        run: |
+          export CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$HOME=home"
+          cargo test --release --locked --manifest-path apps/web/src-tauri/Cargo.toml
+          cargo build --release --locked --manifest-path apps/web/src-tauri/Cargo.toml
+      - run: node apps/web/scripts/licenses.cjs licenses.txt x86_64-unknown-linux-gnu
+      - run: bash apps/web/scripts/linux/package.sh licenses.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: release/linux/*
+          if-no-files-found: error
+
+  try:
+    needs: build
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    timeout-minutes: 20
+    steps:
+      - name: System packages
+        run: |
+          pacman -Syu --noconfirm --needed git nodejs ffmpeg dbus ttf-dejavu \
+            xorg-server-xvfb mesa webkit2gtk-4.1 xdg-utils gst-libav \
+            gst-plugins-base gst-plugins-good gst-plugins-bad gst-plugins-ugly
+          command -v WebKitWebDriver || pacman -S --noconfirm webkitgtk-6.0
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux
+          path: linux
+      - name: Install the way a user does
+        run: |
+          mkdir unpacked && tar -xzf linux/*.tar.gz -C unpacked --strip-components=1
+          bash unpacked/instalar.sh
+          ldd ~/.local/share/capicorte/capicorte | grep "not found" && exit 1 || true
+      - name: Try the app
+        run: dbus-run-session -- xvfb-run -a -s "-screen 0 1600x1000x24" node apps/web/scripts/linux/smoke.mjs ~/.local/share/capicorte/capicorte
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke
+          path: smoke/

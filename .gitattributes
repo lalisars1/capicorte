@@ -1,0 +1,2 @@
+*.sh text eol=lf
+apps/web/scripts/linux/* text eol=lf

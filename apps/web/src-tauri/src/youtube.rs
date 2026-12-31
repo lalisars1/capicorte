@@ -8,10 +8,6 @@ use std::{
     collections::HashMap,
     fs,
     io::{BufRead, BufReader, Read, Seek, SeekFrom, Write},
-    os::windows::{
-        io::{AsRawHandle, FromRawHandle, OwnedHandle},
-        process::CommandExt,
-    },
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     sync::Mutex,
@@ -26,23 +22,33 @@ use tauri::{
     ipc::{Channel, Response},
     AppHandle, Manager, State, Url,
 };
-use windows_sys::Win32::System::{
-    JobObjects::{
-        AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
-        SetInformationJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
-        JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
-    },
-    Threading::CREATE_NO_WINDOW,
+use crate::{
+    job::{self, Job},
+    updater::agent,
 };
 
-use crate::updater::agent;
-
-const YTDLP: &str = "yt-dlp.exe";
 const YTDLP_URL: &str = "https://github.com/yt-dlp/yt-dlp/releases/latest/download";
-const ENGINE: &str = "qjs.exe";
-const ENGINE_URL: &str =
-    "https://github.com/quickjs-ng/quickjs/releases/download/v0.19.0/qjs-windows-x86_64.exe";
-const ENGINE_SHA256: &str = "b1315b129faab4fd7fa466946289f33446917476e86cbb5ad523124318e6628c";
+
+#[cfg(windows)]
+mod tools {
+    pub const YTDLP: &str = "yt-dlp.exe";
+    pub const ENGINE: &str = "qjs.exe";
+    pub const ENGINE_URL: &str =
+        "https://github.com/quickjs-ng/quickjs/releases/download/v0.19.0/qjs-windows-x86_64.exe";
+    pub const ENGINE_SHA256: &str =
+        "b1315b129faab4fd7fa466946289f33446917476e86cbb5ad523124318e6628c";
+}
+#[cfg(target_os = "linux")]
+mod tools {
+    pub const YTDLP: &str = "yt-dlp_linux";
+    pub const ENGINE: &str = "qjs";
+    pub const ENGINE_URL: &str =
+        "https://github.com/quickjs-ng/quickjs/releases/download/v0.19.0/qjs-linux-x86_64";
+    pub const ENGINE_SHA256: &str =
+        "a3ccc5e977de30b9441a9100fa07479f2e307330d9df6cd62dec0ea7e14393cb";
+}
+use tools::{ENGINE, ENGINE_SHA256, ENGINE_URL, YTDLP};
+
 const MAX_TOOL_BYTES: u64 = 100 * 1024 * 1024;
 const MAX_CHUNK_BYTES: u64 = 16 * 1024 * 1024;
 
@@ -51,36 +57,6 @@ type Result<T> = std::result::Result<T, String>;
 
 fn failed(error: impl std::fmt::Display) -> String {
     format!("failed: {error}")
-}
-
-/// Processes that end with the app, together with the ones they start.
-struct Job(#[allow(dead_code)] OwnedHandle);
-
-impl Job {
-    fn new(child: &Child) -> Result<Self> {
-        // SAFETY: plain calls with a handle that is owned from here on, and a
-        // zeroed struct of integers whose size is passed along
-        unsafe {
-            let handle = CreateJobObjectW(std::ptr::null(), std::ptr::null());
-            if handle.is_null() {
-                return Err(failed(std::io::Error::last_os_error()));
-            }
-            let job = OwnedHandle::from_raw_handle(handle);
-            let mut limits: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
-            limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-            let is_ready = SetInformationJobObject(
-                handle,
-                JobObjectExtendedLimitInformation,
-                (&raw const limits).cast(),
-                size_of_val(&limits) as u32,
-            ) != 0
-                && AssignProcessToJobObject(handle, child.as_raw_handle()) != 0;
-            if !is_ready {
-                return Err(failed(std::io::Error::last_os_error()));
-            }
-            Ok(Self(job))
-        }
-    }
 }
 
 /// The download in progress. Dropping its job stops it.
@@ -130,6 +106,11 @@ fn fetch_tool(url: &str, sha256: &str, target: &Path, mut on_bytes: impl FnMut(u
     if hex(&hash.finalize()) != sha256 {
         let _ = fs::remove_file(&part);
         return Err("checksum".into());
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&part, fs::Permissions::from_mode(0o755)).map_err(failed)?;
     }
     fs::rename(&part, target).map_err(failed)
 }
@@ -218,8 +199,8 @@ fn command(folder: &Path) -> Command {
         .args(["--socket-timeout", "20"])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .creation_flags(CREATE_NO_WINDOW);
+        .stderr(Stdio::piped());
+    job::prepare(&mut command);
     command
 }
 
@@ -239,7 +220,7 @@ fn error_code(stderr: &str) -> String {
         "country".into()
     } else if has(&["live event will begin", "premieres in"]) {
         "live".into()
-    } else if has(&["getaddrinfo", "timed out", "failed to resolve", "winerror 100"]) {
+    } else if has(&["getaddrinfo", "timed out", "failed to resolve", "winerror 100", "name resolution", "name or service"]) {
         "network".into()
     } else if has(&["no space left", "errno 28"]) {
         "space".into()
@@ -416,7 +397,7 @@ pub fn youtube_info(app: AppHandle, link: String) -> Result<Video> {
         .arg(format!("https://www.youtube.com/watch?v={id}"))
         .spawn()
         .map_err(failed)?;
-    let _job = Job::new(&child)?;
+    let _job = Job::new(&child).map_err(failed)?;
     let stderr = collect_stderr(&mut child);
     let mut json = Vec::new();
     child
@@ -507,7 +488,7 @@ pub fn youtube_download(
         .arg("download:@%(info.format_id)s %(progress.downloaded_bytes)s")
         .spawn()
         .map_err(failed)?;
-    *slot = Some(Job::new(&child)?);
+    *slot = Some(Job::new(&child).map_err(failed)?);
     drop(slot);
 
     let stderr = collect_stderr(&mut child);
@@ -679,7 +660,7 @@ mod tests {
         assert_eq!(parse_progress("@140 NA"), None);
         assert_eq!(parse_progress("[download] 10%"), None);
         assert_eq!(
-            published_sha256("aa  yt-dlp\nbb  yt-dlp.exe\ncc  yt-dlp_x86.exe\n"),
+            published_sha256(&format!("aa  yt-dlp\nbb  {YTDLP}\ncc  yt-dlp_x86.exe\n")),
             Some("bb")
         );
     }

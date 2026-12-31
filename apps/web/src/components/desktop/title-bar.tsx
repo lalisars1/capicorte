@@ -25,7 +25,7 @@ declare global {
 			core: {
 				invoke<T>(
 					command: string,
-					args?: Record<string, unknown>,
+					args?: Record<string, unknown> | Uint8Array,
 				): Promise<T>;
 				Channel: new <T>() => { onmessage: (message: T) => void };
 			};

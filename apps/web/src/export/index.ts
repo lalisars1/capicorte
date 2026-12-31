@@ -41,14 +41,6 @@ export function getExportMimeType({
 	return EXPORT_MIME_TYPES[format];
 }
 
-export function getExportFileExtension({
-	format,
-}: {
-	format: ExportFormat;
-}): string {
-	return `.${format}`;
-}
-
 export function downloadBuffer({
 	buffer,
 	filename,

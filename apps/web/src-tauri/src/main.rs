@@ -1,5 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod exports;
+mod job;
+#[cfg(target_os = "linux")]
+mod linux;
 mod updater;
 mod youtube;
 
@@ -14,11 +18,19 @@ fn is_app_url(url: &Url) -> bool {
 }
 
 fn main() {
+    #[cfg(target_os = "linux")]
+    linux::prepare();
     tauri::Builder::default()
         .manage(youtube::Downloads::default())
+        .manage(exports::Exports::default())
         .invoke_handler(tauri::generate_handler![
             updater::check_update,
             updater::install_update,
+            exports::export_start,
+            exports::export_write,
+            exports::export_finish,
+            exports::export_cancel,
+            exports::export_show,
             youtube::youtube_ready,
             youtube::youtube_install,
             youtube::youtube_info,
@@ -29,7 +41,7 @@ fn main() {
         ])
         .setup(|app| {
             updater::remove_previous_version();
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
+            let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .title("Capicorte")
                 .inner_size(1440.0, 900.0)
                 .center()
@@ -38,10 +50,13 @@ fn main() {
                 .shadow(true)
                 // Below 1024px the editor shows its "desktop only" screen
                 .min_inner_size(1040.0, 640.0)
-                // Let the page receive files dropped from Explorer
+                // Let the page receive files dropped from the file manager
                 .disable_drag_drop_handler()
-                .on_navigation(is_app_url)
-                .build()?;
+                .on_navigation(is_app_url);
+            #[cfg(target_os = "linux")]
+            linux::finish(&linux::configure(window).build()?)?;
+            #[cfg(not(target_os = "linux"))]
+            window.build()?;
             Ok(())
         })
         .run(tauri::generate_context!())

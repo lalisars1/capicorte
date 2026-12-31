@@ -3,7 +3,7 @@ const fs = require("fs");
 const path = require("path");
 const { execFileSync } = require("child_process");
 const web = path.dirname(__dirname);
-const out = process.argv[2];
+const [, , out, target = "x86_64-pc-windows-msvc"] = process.argv;
 const text = (dir) => {
 	let names = [];
 	try { names = fs.readdirSync(dir).filter((n) => /^(licen[sc]e|copying|notice)/i.test(n) && fs.statSync(path.join(dir, n)).isFile()); } catch {}
@@ -32,7 +32,7 @@ const visit = (name, from, optional) => {
 const root = JSON.parse(fs.readFileSync(web + "/package.json", "utf8"));
 for (const d of Object.keys(root.dependencies)) visit(d, web, false);
 const npm = packages.size;
-const meta = JSON.parse(execFileSync("cargo", ["metadata", "--format-version", "1", "--offline", "--filter-platform", "x86_64-pc-windows-msvc", "--manifest-path", web + "/src-tauri/Cargo.toml"], { maxBuffer: 1 << 28, encoding: "utf8" }));
+const meta = JSON.parse(execFileSync("cargo", ["metadata", "--format-version", "1", "--offline", "--filter-platform", target, "--manifest-path", web + "/src-tauri/Cargo.toml"], { maxBuffer: 1 << 28, encoding: "utf8" }));
 for (const p of meta.packages) if (p.source) packages.set(`${p.name} ${p.version} (Rust)`, { license: p.license ?? "?", url: p.repository ?? "", text: text(path.dirname(p.manifest_path)) });
 const copied = path.join(web, "src/transitions/gl-transitions");
 packages.set("gl-transitions", { license: "MIT", url: "https://github.com/gl-transitions/gl-transitions", text: text(copied) });

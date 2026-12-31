@@ -9,6 +9,8 @@ param(
 	[string]$PrivateKey = "$env:USERPROFILE\.capicorte\update-key.private",
 	[string]$Repo = 'lalisars1/capicorte',
 	[string]$Notes = '',
+	# Folder with the files that the Linux workflow on GitHub made
+	[string]$Linux = '',
 	[switch]$Publish
 )
 $ErrorActionPreference = 'Stop'
@@ -21,6 +23,7 @@ function Assert-Success([string]$step) {
 	if ($LASTEXITCODE -ne 0) { throw "$step failed with exit code $LASTEXITCODE" }
 }
 
+if ($Linux -and -not (Test-Path (Join-Path $Linux 'capicorte-linux-x64'))) { throw "No Linux app in: $Linux" }
 if (-not (Test-Path $PrivateKey)) { throw "Private key not found: $PrivateKey" }
 $version = (Get-Content (Join-Path $tauri 'tauri.conf.json') -Raw | ConvertFrom-Json).version
 $name = "Capicorte-v$version-windows-x64"
@@ -63,12 +66,21 @@ $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
 
 $signature = & (Join-Path $web 'release-tool\target\release\release-tool.exe') sign $PrivateKey $exe $version
 Assert-Success 'Signing'
-$manifest = @{ version = $version; signature = ($signature -join "`n") } | ConvertTo-Json
-[IO.File]::WriteAllText((Join-Path $out 'latest.json'), $manifest, $utf8)
+$manifest = @{ version = $version; signature = ($signature -join "`n") }
+if ($Linux) {
+	$package = "Capicorte-v$version-linux-x64.tar.gz"
+	foreach ($file in 'capicorte-linux-x64', $package, "$package.sha256") { Copy-Item (Join-Path $Linux $file) $out }
+	# The word in the comment keeps the apps of the two systems apart
+	$signature = & (Join-Path $web 'release-tool\target\release\release-tool.exe') sign $PrivateKey (Join-Path $out 'capicorte-linux-x64') "linux $version"
+	Assert-Success 'Signing for Linux'
+	$manifest.signature_linux = $signature -join "`n"
+}
+[IO.File]::WriteAllText((Join-Path $out 'latest.json'), ($manifest | ConvertTo-Json), $utf8)
 "Built: $out"
 
 if ($Publish) {
 	$files = $zip, "$zip.sha256", $exe, (Join-Path $out 'latest.json')
+	if ($Linux) { $files += 'capicorte-linux-x64', $package, "$package.sha256" | ForEach-Object { Join-Path $out $_ } }
 	gh release create "v$version" @files --repo $Repo --title "Capicorte $version" --notes $Notes
 	Assert-Success 'Publishing'
 }

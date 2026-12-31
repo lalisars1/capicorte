@@ -1,0 +1,40 @@
+Capicorte para Linux - versão {{version}}
+===================================
+
+Feito para o CachyOS e outros sistemas baseados no Arch, de 64 bits.
+
+COMO INSTALAR
+1. Extraia o arquivo .tar.gz.
+2. Abra um terminal na pasta extraída e rode:
+     bash instalar.sh
+3. Se o instalador disser que faltam componentes, rode o comando que ele mostra.
+4. Abra o Capicorte pelo menu de aplicativos.
+
+BOM SABER
+- Os vídeos exportados vão para a pasta Vídeos/Capicorte.
+- Durante a exportação, não clique fora da janelinha: isso cancela.
+- Os projetos ficam em ~/.local/share/local.opencut.classic
+  Apagar essa pasta apaga os projetos.
+- Seus vídeos e áudios não são enviados para a internet. O app usa a internet
+  para baixar fontes, para ver no GitHub se há versão nova, nas legendas
+  automáticas, para baixar o modelo de transcrição, e na aba do YouTube.
+- Baixe só vídeos seus, de licença livre ou que você tenha permissão para usar.
+
+PARA DESINSTALAR
+Apague ~/.local/share/capicorte e
+~/.local/share/applications/capicorte.desktop
+
+CRÉDITOS E LICENÇAS
+O Capicorte foi feito com base no código aberto do OpenCut Classic, mas não é
+um produto do OpenCut nem tem ligação com a equipe dele.
+Projeto original: https://github.com/opencut-app/opencut-classic
+Código do Capicorte: https://github.com/lalisars1/capicorte
+Licença do código em LICENSE.txt.
+
+Este programa usa a biblioteca SoundTouchJS 0.3.0, coberta pela licença
+GNU LGPL 2.1. Direitos autorais: Olli Parviainen, Ryan Berdeen, Jakub Fiala e
+Steve "Cutter" Blades.
+Código da biblioteca: https://github.com/cutterbl/SoundTouchJS
+
+O texto dessa licença e as dos outros componentes estão em
+LICENCAS-DE-TERCEIROS.txt.

@@ -2,7 +2,8 @@
 //!
 //! A release carries `latest.json` and the bare executable. The signature in
 //! `latest.json` covers the executable, and its trusted comment covers the
-//! version, so that neither can be swapped without the private key.
+//! version, so that neither can be swapped without the private key. Each system
+//! has its own signature, whose comment also tells them apart.
 
 use std::{fs, path::PathBuf, process::Command, thread, time::Duration};
 
@@ -14,6 +15,17 @@ use ureq::{
     tls::{RootCerts, TlsConfig, TlsProvider},
     Agent,
 };
+
+#[cfg(windows)]
+const EXE_NAME: &str = "Capicorte.exe";
+#[cfg(target_os = "linux")]
+const EXE_NAME: &str = "capicorte-linux-x64";
+
+/// What the trusted comment has before the version.
+#[cfg(windows)]
+const COMMENT: &str = "capicorte";
+#[cfg(target_os = "linux")]
+const COMMENT: &str = "capicorte linux";
 
 const PUBLIC_KEY: &str = include_str!("../update-key.pub");
 const MAX_EXE_BYTES: u64 = 200 * 1024 * 1024;
@@ -27,6 +39,8 @@ const RELEASES_URL: &str = match option_env!("CAPICORTE_RELEASES_URL") {
 #[derive(Deserialize)]
 struct Manifest {
     version: Version,
+    /// Empty when a release has nothing for this system.
+    #[cfg_attr(target_os = "linux", serde(rename = "signature_linux", default))]
     signature: String,
 }
 
@@ -60,7 +74,7 @@ fn verify(exe: &[u8], manifest: &Manifest) -> Result<(), String> {
     key.verify(exe, &signature, false)
         .map_err(|e| e.to_string())?;
     // Stops an older signed version from being offered as a new one
-    if signature.trusted_comment() != format!("capicorte {}", manifest.version) {
+    if signature.trusted_comment() != format!("{COMMENT} {}", manifest.version) {
         return Err("the signature belongs to another version".into());
     }
     Ok(())
@@ -76,7 +90,8 @@ fn exe_paths() -> Result<(PathBuf, PathBuf, PathBuf), String> {
 #[tauri::command(async)]
 pub fn check_update(app: AppHandle) -> Result<Option<String>, String> {
     let manifest = fetch_manifest()?;
-    Ok((manifest.version > app.package_info().version).then(|| manifest.version.to_string()))
+    let is_newer = manifest.version > app.package_info().version && !manifest.signature.is_empty();
+    Ok(is_newer.then(|| manifest.version.to_string()))
 }
 
 /// Downloads the new version, puts it in the place of this one and opens it.
@@ -86,7 +101,7 @@ pub fn install_update(app: AppHandle) -> Result<(), String> {
     if manifest.version <= app.package_info().version {
         return Err("there is no newer version".into());
     }
-    let url = format!("{RELEASES_URL}/download/v{}/Capicorte.exe", manifest.version);
+    let url = format!("{RELEASES_URL}/download/v{}/{EXE_NAME}", manifest.version);
     let bytes = agent(Duration::from_secs(600))
         .get(url)
         .call()
@@ -98,9 +113,14 @@ pub fn install_update(app: AppHandle) -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     verify(&bytes, &manifest)?;
 
-    // Windows lets a running program be renamed, but not overwritten
+    // A running program can be renamed, but not overwritten
     let (exe, new, old) = exe_paths()?;
     fs::write(&new, &bytes).map_err(|e| e.to_string())?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&new, fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())?;
+    }
     let _ = fs::remove_file(&old);
     fs::rename(&exe, &old).map_err(|e| e.to_string())?;
     let started = fs::rename(&new, &exe).and_then(|()| Command::new(&exe).spawn());

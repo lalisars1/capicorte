@@ -30,7 +30,7 @@ O QUE TEM NESTA VERSÃO
 - Aviso de versão nova, com atualização por um clique.
 
 BOM SABER
-- Os vídeos exportados vão para a pasta Downloads.
+- Os vídeos exportados vão para a pasta Vídeos\Capicorte.
 - Durante a exportação, não clique fora da janelinha: isso cancela.
 - Os projetos ficam neste computador, em
   %LOCALAPPDATA%\local.opencut.classic
