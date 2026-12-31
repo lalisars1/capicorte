@@ -44,6 +44,7 @@ import type { MediaAsset } from "@/media/types";
 import { mediaSupportsAudio } from "@/media/media-utils";
 import { useClipTools } from "@/media/tools/use-clip-tools";
 import {
+	canExtractSourceAudio,
 	canToggleSourceAudio,
 	getSourceAudioActionLabel,
 	isSourceAudioSeparated,
@@ -84,7 +85,7 @@ import { cn } from "@/utils/ui";
 import { usePropertiesStore } from "@/components/editor/panels/properties/stores/properties-store";
 import { getTrackTypeForElementType } from "@/timeline/placement/compatibility";
 import { useTimelineStore } from "@/timeline/timeline-store";
-import { KEYFRAME_LANE_HEIGHT_PX } from "./layout";
+import { CLIP_AUDIO_HEIGHT_PX, KEYFRAME_LANE_HEIGHT_PX } from "./layout";
 import {
 	getExpandedRows,
 	getExpansionHeight,
@@ -1072,6 +1073,87 @@ function AudioElementContent({
 	);
 }
 
+/** The sound of a video, under its picture: waveform, volume and mute. */
+function ClipAudioLayer({
+	element,
+	trackId,
+	mediaAsset,
+	top,
+}: {
+	element: VideoElement;
+	trackId: string;
+	mediaAsset: MediaAsset;
+	top: number;
+}) {
+	const editor = useEditor();
+	const setActiveTab = usePropertiesStore((s) => s.setActiveTab);
+	const pixelsPerSecond = useContext(PixelsPerSecondContext);
+	const gainSamples = useMemo(
+		() =>
+			buildWaveformGainSamples({
+				element,
+				count: WAVEFORM_GAIN_SAMPLE_COUNT,
+			}),
+		[element],
+	);
+	if (pixelsPerSecond === null) return null;
+	const isMuted = isElementMuted({ element });
+	const muteLabel = isMuted
+		? "Ativar o som do vídeo"
+		: "Silenciar o som do vídeo";
+
+	return (
+		<div
+			data-clip-audio=""
+			className={cn(
+				"group/audio absolute inset-x-0 overflow-hidden border-t border-black/40",
+				getTimelineElementClassName({ type: "audio" }),
+				isMuted && "opacity-60",
+			)}
+			style={{ top: `${top}px`, height: `${CLIP_AUDIO_HEIGHT_PX}px` }}
+			// The clip gets selected as usual, with its sound settings in front
+			onPointerDownCapture={(event) => {
+				if (event.button !== 0) return;
+				setActiveTab({ elementType: "video", tabId: "audio" });
+			}}
+		>
+			<AudioWaveform
+				sourceKey={buildWaveformSourceKey({
+					kind: "media",
+					id: element.mediaId,
+				})}
+				sourceFile={mediaAsset.file}
+				audioUrl={mediaAsset.url}
+				gainSamples={gainSamples}
+				pixelsPerSecond={pixelsPerSecond}
+				clipDurationSec={element.duration / TICKS_PER_SECOND}
+				retime={element.retime}
+				sourceStartSec={element.trimStart / TICKS_PER_SECOND}
+				color={TIMELINE_TRACK_THEME.audio.waveformColor}
+			/>
+			<AudioVolumeLine element={element} trackId={trackId} />
+			<button
+				type="button"
+				aria-label={muteLabel}
+				title={muteLabel}
+				className="absolute top-1 left-1 flex size-4 cursor-pointer items-center justify-center rounded-sm bg-black/40 text-white hover:bg-black/70"
+				onMouseDown={(event) => event.stopPropagation()}
+				onClick={(event) => {
+					event.stopPropagation();
+					editor.timeline.toggleElementsMuted({
+						elements: [{ trackId, elementId: element.id }],
+					});
+				}}
+			>
+				<HugeiconsIcon
+					icon={isMuted ? VolumeOffIcon : VolumeHighIcon}
+					size={11}
+				/>
+			</button>
+		</div>
+	);
+}
+
 function EffectsButton({
 	element,
 	track,
@@ -1112,6 +1194,19 @@ function TiledMediaContent({
 	const mediaAssets = useEditor((e) => e.media.getAssets());
 
 	const mediaAsset = mediaAssets.find((asset) => asset.id === element.mediaId);
+	const trackHeight = getTrackHeight({ type: track.type });
+	const hasAudioLayer = canExtractSourceAudio(element, mediaAsset);
+	const pictureHeight =
+		trackHeight - (hasAudioLayer ? CLIP_AUDIO_HEIGHT_PX : 0);
+	const audioLayer =
+		hasAudioLayer && mediaAsset ? (
+			<ClipAudioLayer
+				element={element}
+				trackId={track.id}
+				mediaAsset={mediaAsset}
+				top={pictureHeight}
+			/>
+		) : null;
 	const imageUrl =
 		element.type === "video"
 			? mediaAsset?.thumbnailUrl
@@ -1119,24 +1214,30 @@ function TiledMediaContent({
 
 	if (!imageUrl) {
 		return (
-			<span className="text-foreground/80 truncate text-xs">
-				{element.name}
-			</span>
+			<>
+				<span
+					className="text-foreground/80 truncate self-start px-1.5 text-xs"
+					style={{ lineHeight: `${pictureHeight}px` }}
+				>
+					{element.name}
+				</span>
+				{audioLayer}
+			</>
 		);
 	}
 
-	const trackHeight = getTrackHeight({ type: track.type });
-	const tileWidth = trackHeight * THUMBNAIL_ASPECT_RATIO;
+	const tileWidth = pictureHeight * THUMBNAIL_ASPECT_RATIO;
 
 	return (
 		<>
 			<div
-				className="absolute inset-0"
+				className="absolute inset-x-0 top-0"
 				style={{
+					height: `${pictureHeight}px`,
 					backgroundColor: "var(--muted)",
 					backgroundImage: `url(${imageUrl})`,
 					backgroundRepeat: "repeat-x",
-					backgroundSize: `${tileWidth}px ${trackHeight}px`,
+					backgroundSize: `${tileWidth}px ${pictureHeight}px`,
 					backgroundPosition: "left center",
 					pointerEvents: "none",
 				}}
@@ -1150,6 +1251,7 @@ function TiledMediaContent({
 				}
 				hasFade={true}
 			/>
+			{audioLayer}
 		</>
 	);
 }

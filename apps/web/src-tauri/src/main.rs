@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod updater;
+mod youtube;
 
 use tauri::{Url, WebviewUrl, WebviewWindowBuilder};
 
@@ -14,9 +15,17 @@ fn is_app_url(url: &Url) -> bool {
 
 fn main() {
     tauri::Builder::default()
+        .manage(youtube::Downloads::default())
         .invoke_handler(tauri::generate_handler![
             updater::check_update,
-            updater::install_update
+            updater::install_update,
+            youtube::youtube_ready,
+            youtube::youtube_install,
+            youtube::youtube_info,
+            youtube::youtube_download,
+            youtube::youtube_cancel,
+            youtube::youtube_read,
+            youtube::youtube_clear
         ])
         .setup(|app| {
             updater::remove_previous_version();

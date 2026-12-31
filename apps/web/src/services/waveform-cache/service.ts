@@ -1,8 +1,10 @@
 "use client";
 
 import { createAudioContext } from "@/media/audio";
+import { ALL_FORMATS, AudioBufferSink, BlobSource, Input } from "mediabunny";
 import {
 	buildSourceWaveformSummary,
+	buildStreamedWaveformSummary,
 	type SourceWaveformSummary,
 } from "@/media/waveform-summary";
 
@@ -59,6 +61,11 @@ export class WaveformCache {
 			return buildSourceWaveformSummary({ sourceKey, buffer: audioBuffer });
 		}
 
+		// Videos can be many gigabytes: read only their sound, bit by bit
+		if (sourceFile?.type.startsWith("video/")) {
+			return this.buildVideoSummary({ sourceKey, sourceFile });
+		}
+
 		let arrayBuffer: ArrayBuffer | null = null;
 		if (sourceFile) {
 			arrayBuffer = await sourceFile.arrayBuffer();
@@ -80,6 +87,32 @@ export class WaveformCache {
 			return buildSourceWaveformSummary({ sourceKey, buffer });
 		} finally {
 			void audioContext.close();
+		}
+	}
+
+	private async buildVideoSummary({
+		sourceKey,
+		sourceFile,
+	}: {
+		sourceKey: string;
+		sourceFile: File;
+	}): Promise<SourceWaveformSummary> {
+		const input = new Input({
+			source: new BlobSource(sourceFile),
+			formats: ALL_FORMATS,
+		});
+		try {
+			const audioTrack = await input.getPrimaryAudioTrack();
+			if (!audioTrack) {
+				throw new Error(`No audio track in ${sourceKey}`);
+			}
+			return await buildStreamedWaveformSummary({
+				sourceKey,
+				sampleRate: audioTrack.sampleRate,
+				chunks: new AudioBufferSink(audioTrack).buffers(),
+			});
+		} finally {
+			input.dispose();
 		}
 	}
 }

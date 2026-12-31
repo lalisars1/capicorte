@@ -9,7 +9,7 @@ import {
 } from "@/timeline/audio-display";
 import { VOLUME_DB_MAX, VOLUME_DB_MIN } from "@/timeline/audio-constants";
 import { getElementVolume, hasAnimatedVolume } from "@/timeline/audio-state";
-import type { AudioElement } from "@/timeline/types";
+import type { AudioElement, VideoElement } from "@/timeline/types";
 import {
 	clamp,
 	formatNumberForDisplay,
@@ -19,7 +19,9 @@ import {
 } from "@/utils/math";
 import { cn } from "@/utils/ui";
 
-const HIT_AREA_HEIGHT_PX = 14;
+const HIT_AREA_HEIGHT_PX = 10;
+/** A click must not change the volume, only a drag. */
+const DRAG_THRESHOLD_PX = 3;
 const TOOLTIP_OFFSET_PX = 10;
 const VOLUME_STEP = 0.1;
 const VOLUME_FRACTION_DIGITS = getFractionDigitsForStep({ step: VOLUME_STEP });
@@ -53,7 +55,7 @@ export function AudioVolumeLine({
 	element,
 	trackId,
 }: {
-	element: AudioElement;
+	element: AudioElement | VideoElement;
 	trackId: string;
 }) {
 	const editor = useEditor();
@@ -62,6 +64,8 @@ export function AudioVolumeLine({
 	const startVolumeRef = useRef(getElementVolume({ element }));
 	const lastPreviewVolumeRef = useRef(getElementVolume({ element }));
 	const hasChangedRef = useRef(false);
+	/** Where the drag began and how far from the line, so it does not jump. */
+	const dragOriginRef = useRef({ y: 0, offset: 0, hasMoved: false });
 	const [isDragging, setIsDragging] = useState(false);
 	const [tooltipClientPos, setTooltipClientPos] = useState<{
 		x: number;
@@ -131,11 +135,22 @@ export function AudioVolumeLine({
 				return;
 			}
 
+			const origin = dragOriginRef.current;
+			if (
+				!origin.hasMoved &&
+				Math.abs(clientY - origin.y) < DRAG_THRESHOLD_PX
+			) {
+				return;
+			}
+			origin.hasMoved = true;
+
 			setTooltipClientPos({
 				x: clientX + TOOLTIP_OFFSET_PX,
 				y: clientY - TOOLTIP_OFFSET_PX,
 			});
-			previewVolume(getVolumeFromPointer({ clientY, rect }));
+			previewVolume(
+				getVolumeFromPointer({ clientY: clientY - origin.offset, rect }),
+			);
 		},
 		[previewVolume],
 	);
@@ -166,12 +181,18 @@ export function AudioVolumeLine({
 			hasChangedRef.current = false;
 			setIsDragging(true);
 			event.currentTarget.setPointerCapture(event.pointerId);
-			updateFromPointer({
-				clientX: event.clientX,
-				clientY: event.clientY,
-			});
+			const rect = surfaceRef.current?.getBoundingClientRect();
+			const lineY = rect
+				? rect.top +
+					(getLinePosFromDb({ db: currentVolume }) / 100) * rect.height
+				: event.clientY;
+			dragOriginRef.current = {
+				y: event.clientY,
+				offset: event.clientY - lineY,
+				hasMoved: false,
+			};
 		},
-		[currentVolume, editor.selection, element.id, trackId, updateFromPointer],
+		[currentVolume, editor.selection, element.id, trackId],
 	);
 
 	const handlePointerMove = useCallback(

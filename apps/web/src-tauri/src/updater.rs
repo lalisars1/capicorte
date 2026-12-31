@@ -30,7 +30,7 @@ struct Manifest {
     signature: String,
 }
 
-fn agent(timeout: Duration) -> Agent {
+pub fn agent(timeout: Duration) -> Agent {
     Agent::config_builder()
         .timeout_global(Some(timeout))
         .tls_config(

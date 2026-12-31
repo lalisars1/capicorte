@@ -17,7 +17,11 @@ import { ThemeToggle } from "../theme-toggle";
 import { DEFAULT_LOGO_URL } from "@/site/brand";
 import { toast } from "sonner";
 import { useEditor } from "@/editor/use-editor";
-import { CommandIcon, Logout05Icon } from "@hugeicons/core-free-icons";
+import {
+	CommandIcon,
+	Logout05Icon,
+	Menu01Icon,
+} from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ShortcutsDialog } from "@/actions/components/shortcuts-dialog";
 import Image from "next/image";
@@ -108,14 +112,25 @@ function ProjectDropdown() {
 		<>
 			<DropdownMenu>
 				<DropdownMenuTrigger asChild>
-					<Button variant="ghost" size="icon" className="p-1 rounded-sm size-8">
-						<Image
-							src={DEFAULT_LOGO_URL}
-							alt="Miniatura do projeto"
-							width={32}
-							height={32}
-							className="size-6"
-						/>
+					<Button
+						variant="ghost"
+						size="icon"
+						aria-label="Menu do projeto"
+						title="Menu do projeto"
+						className="p-1 rounded-sm size-8"
+					>
+						{/* The title bar of the window already shows the logo */}
+						{IS_DESKTOP ? (
+							<HugeiconsIcon icon={Menu01Icon} className="size-5" />
+						) : (
+							<Image
+								src={DEFAULT_LOGO_URL}
+								alt=""
+								width={32}
+								height={32}
+								className="size-6"
+							/>
+						)}
 					</Button>
 				</DropdownMenuTrigger>
 				<DropdownMenuContent align="start" className="z-100 w-44">

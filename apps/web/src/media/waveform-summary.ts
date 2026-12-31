@@ -85,6 +85,62 @@ export function buildSourceWaveformSummary({
 	};
 }
 
+/**
+ * Same summary, from sound that arrives in parts, so a long video never has to
+ * be in memory as a whole.
+ */
+export async function buildStreamedWaveformSummary({
+	sourceKey,
+	sampleRate,
+	chunks,
+	bucketSize = DEFAULT_SOURCE_WAVEFORM_BUCKET_SIZE,
+}: {
+	sourceKey: string;
+	sampleRate: number;
+	chunks: AsyncIterable<{
+		timestamp: number;
+		buffer: Pick<AudioBuffer, "length" | "numberOfChannels" | "getChannelData">;
+	}>;
+	bucketSize?: number;
+}): Promise<SourceWaveformSummary> {
+	let amplitudes = new Float32Array(1024);
+	let totalSamples = 0;
+
+	for await (const { timestamp, buffer } of chunks) {
+		const firstSample = Math.round(timestamp * sampleRate);
+		const end = firstSample + buffer.length;
+		if (end <= 0) continue;
+		totalSamples = Math.max(totalSamples, end);
+		const bucketCount = Math.ceil(totalSamples / bucketSize);
+		if (bucketCount > amplitudes.length) {
+			const grown = new Float32Array(
+				Math.max(bucketCount, amplitudes.length * 2),
+			);
+			grown.set(amplitudes);
+			amplitudes = grown;
+		}
+		for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+			const data = buffer.getChannelData(channel);
+			for (let i = Math.max(0, -firstSample); i < data.length; i++) {
+				const bucket = Math.floor((firstSample + i) / bucketSize);
+				const amplitude = Math.abs(data[i]);
+				if (amplitude > amplitudes[bucket]) amplitudes[bucket] = amplitude;
+			}
+		}
+	}
+
+	return {
+		sourceKey,
+		sampleRate,
+		totalSamples,
+		bucketSize,
+		amplitudes: amplitudes.slice(
+			0,
+			Math.max(1, Math.ceil(totalSamples / bucketSize)),
+		),
+	};
+}
+
 export function buildWaveformSampleBuckets({
 	clipLeftPx,
 	clipRightPx,

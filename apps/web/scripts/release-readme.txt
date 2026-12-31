@@ -20,6 +20,8 @@ O QUE TEM NESTA VERSÃO
 - Efeitos em fotos e vídeos: preto e branco, sépia, vinheta, TV antiga e outros.
 - 29 transições entre clipes: dissolver, zoom rápido, falha digital, cubo, papel rasgado, vidro quebrado e outras.
 - Troca de resolução (480p a 4K) e de proporção durante a edição.
+- Aba do YouTube para baixar vídeos seus, livres ou com permissão de uso.
+- Camada de áudio nos vídeos, com onda, volume e botão de silenciar.
 - 35 efeitos sonoros que funcionam sem internet.
 - Extração do áudio de vídeos, ou troca do vídeo só pelo som.
 - Gravação pelo microfone.
@@ -34,8 +36,12 @@ BOM SABER
   %LOCALAPPDATA%\local.opencut.classic
   Apagar essa pasta apaga os projetos.
 - Seus vídeos e áudios não são enviados para a internet. O app usa a internet
-  para baixar fontes, para ver no GitHub se há versão nova e, nas legendas
-  automáticas, para baixar o modelo de transcrição.
+  para baixar fontes, para ver no GitHub se há versão nova, nas legendas
+  automáticas, para baixar o modelo de transcrição, e na aba do YouTube.
+- A aba do YouTube baixa dois programas gratuitos (yt-dlp e QuickJS-ng) das
+  páginas oficiais no GitHub, só quando você clica em "Baixar ferramentas".
+  Se os downloads pararem de funcionar, clique em "Atualizar ferramentas".
+- Baixe só vídeos seus, de licença livre ou que você tenha permissão para usar.
 - Projetos criados em versões antigas do OpenCut podem não abrir.
 
 CRÉDITOS E LICENÇAS

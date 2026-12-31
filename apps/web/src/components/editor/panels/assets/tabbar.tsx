@@ -13,6 +13,10 @@ import {
 	tabs,
 	useAssetsPanelStore,
 } from "@/components/editor/panels/assets/assets-panel-store";
+import { IS_DESKTOP } from "@/site/desktop";
+
+// Downloads run on the computer, which a website cannot do
+const VISIBLE_TABS = TAB_KEYS.filter((tab) => IS_DESKTOP || tab !== "youtube");
 
 export function TabBar() {
 	const { activeTab, setActiveTab } = useAssetsPanelStore();
@@ -51,7 +55,7 @@ export function TabBar() {
 				ref={scrollRef}
 				className="scrollbar-hidden relative flex size-full p-1 flex-col items-center justify-start gap-0.5 overflow-y-auto"
 			>
-				{TAB_KEYS.map((tabKey) => {
+				{VISIBLE_TABS.map((tabKey) => {
 					const tab = tabs[tabKey];
 					return (
 						<Tooltip key={tabKey} delayDuration={10}>

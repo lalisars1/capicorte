@@ -13,7 +13,10 @@ import { Slider } from "@/components/ui/slider";
 import { useEditor } from "@/editor/use-editor";
 import { transitionMixer } from "@/services/renderer/transition-mixer";
 import { timelineTimeToPixels, type VideoTrack } from "@/timeline";
-import { TIMELINE_TRACK_HEIGHTS_PX } from "@/timeline/components/layout";
+import {
+	CLIP_PICTURE_HEIGHT_PX,
+	TIMELINE_TRACK_HEIGHTS_PX,
+} from "@/timeline/components/layout";
 import {
 	clampTransitionDuration,
 	findCuts,
@@ -30,7 +33,8 @@ import { TICKS_PER_SECOND } from "@/wasm";
 
 const MARKER_HEIGHT_PX = 22;
 const MARKER_MIN_WIDTH_PX = 24;
-const MARKER_TOP_PX = (TIMELINE_TRACK_HEIGHTS_PX.video - MARKER_HEIGHT_PX) / 2;
+// Over the picture, so the sound layer below stays free
+const MARKER_TOP_PX = (CLIP_PICTURE_HEIGHT_PX - MARKER_HEIGHT_PX) / 2;
 const DURATION_STEP = TICKS_PER_SECOND / 20;
 
 function formatSeconds({ duration }: { duration: number }): string {

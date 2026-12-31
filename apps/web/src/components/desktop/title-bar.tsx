@@ -4,7 +4,6 @@ import { Copy, Minus, Square, X } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { EditorCore } from "@/core";
-import { useEditor } from "@/editor/use-editor";
 import { DEFAULT_LOGO_URL } from "@/site/brand";
 import { cn } from "@/utils/ui";
 
@@ -23,7 +22,13 @@ declare global {
 	interface Window {
 		__TAURI__?: {
 			window: { getCurrentWindow(): AppWindow };
-			core: { invoke<T>(command: string): Promise<T> };
+			core: {
+				invoke<T>(
+					command: string,
+					args?: Record<string, unknown>,
+				): Promise<T>;
+				Channel: new <T>() => { onmessage: (message: T) => void };
+			};
 		};
 	}
 }
@@ -51,9 +56,6 @@ export async function savePendingEdits(): Promise<void> {
 }
 
 export function TitleBar() {
-	const projectName = useEditor(
-		(editor) => editor.project.getActiveOrNull()?.metadata.name,
-	);
 	const [isMaximized, setIsMaximized] = useState(false);
 
 	useEffect(() => {
@@ -85,11 +87,6 @@ export function TitleBar() {
 				/>
 				<span className="text-xs font-semibold tracking-tight">Capicorte</span>
 			</div>
-			{projectName && (
-				<span className="text-muted-foreground pointer-events-none absolute left-1/2 max-w-[40%] -translate-x-1/2 truncate text-xs">
-					{projectName}
-				</span>
-			)}
 			<div className="ml-auto flex h-full">
 				<WindowButton
 					label="Minimizar"

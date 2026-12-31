@@ -1,7 +1,11 @@
 import type { TrackType } from "@/timeline";
 
+/** Sound layer under the picture of a video that has audio. */
+export const CLIP_AUDIO_HEIGHT_PX = 32;
+export const CLIP_PICTURE_HEIGHT_PX = 52;
+
 export const TIMELINE_TRACK_HEIGHTS_PX: Record<TrackType, number> = {
-	video: 65,
+	video: CLIP_PICTURE_HEIGHT_PX + CLIP_AUDIO_HEIGHT_PX,
 	text: 25,
 	audio: 50,
 	graphic: 25,

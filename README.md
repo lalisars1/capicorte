@@ -13,6 +13,8 @@ Editor de vídeo gratuito para Windows, em português e com código aberto. Func
 - Efeitos em fotos e vídeos: preto e branco, sépia, vinheta, TV antiga e outros
 - 29 transições entre clipes: dissolver, zoom rápido, falha digital, cubo, papel rasgado, vidro quebrado e outras
 - Troca de resolução (480p a 4K) e de proporção durante a edição
+- Aba do YouTube para baixar vídeos seus, livres ou com permissão de uso
+- Camada de áudio nos vídeos, com onda, volume e botão de silenciar
 - 35 efeitos sonoros que funcionam sem internet
 - Extração do áudio de vídeos, ou troca do vídeo só pelo som
 - Gravação pelo microfone
@@ -67,5 +69,7 @@ O Capicorte foi feito com base no [OpenCut Classic](https://github.com/opencut-a
 O app usa a biblioteca [SoundTouchJS](https://github.com/cutterbl/SoundTouchJS) 0.3.0, coberta pela GNU LGPL 2.1. O código e a licença dela estão em [`third-party/soundtouchjs`](third-party/soundtouchjs). Para usar uma versão modificada, troque os arquivos em `node_modules/soundtouchjs` depois do `bun install` e compile o app de novo.
 
 24 das transições vêm do projeto [GL Transitions](https://github.com/gl-transitions/gl-transitions), com licença MIT. O código, a licença e os nomes dos autores estão em [`apps/web/src/transitions/gl-transitions`](apps/web/src/transitions/gl-transitions).
+
+A aba do YouTube usa dois programas que não fazem parte do Capicorte: [yt-dlp](https://github.com/yt-dlp/yt-dlp) e [QuickJS-ng](https://github.com/quickjs-ng/quickjs). O app só os baixa, das páginas oficiais, quando a pessoa clica em "Baixar ferramentas". O Capicorte não tem ligação com o YouTube.
 
 As licenças dos outros componentes acompanham cada versão, no arquivo `LICENCAS-DE-TERCEIROS.txt`.
