@@ -10,17 +10,15 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/utils/ui";
 import {
 	TAB_KEYS,
-	type Tab,
 	tabs,
 	useAssetsPanelStore,
 } from "@/components/editor/panels/assets/assets-panel-store";
 import { useRecordingStore } from "@/recording/store";
 import { IS_DESKTOP } from "@/site/desktop";
 
-// These run on the computer, which a website cannot do
-const DESKTOP_TABS: Tab[] = ["youtube", "recording"];
+// The app itself records, which a website cannot do
 const VISIBLE_TABS = TAB_KEYS.filter(
-	(tab) => IS_DESKTOP || !DESKTOP_TABS.includes(tab),
+	(tab) => IS_DESKTOP || tab !== "recording",
 );
 
 export function TabBar() {

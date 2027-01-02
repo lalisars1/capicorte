@@ -13,13 +13,11 @@ import {
 	Settings01Icon,
 	SlidersHorizontalIcon,
 	ColorsIcon,
-	YoutubeIcon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 
 export const TAB_KEYS = [
 	"media",
-	"youtube",
 	"sounds",
 	"recording",
 	"text",
@@ -43,10 +41,6 @@ export const tabs = {
 	media: {
 		icon: createHugeiconsIcon({ icon: Folder03Icon }),
 		label: "Mídia",
-	},
-	youtube: {
-		icon: createHugeiconsIcon({ icon: YoutubeIcon }),
-		label: "YouTube",
 	},
 	sounds: {
 		icon: createHugeiconsIcon({ icon: HeadphonesIcon }),
@@ -89,6 +83,7 @@ export const tabs = {
 	{ icon: ElementType<{ className?: string }>; label: string }
 >;
 
+export type MediaSection = "files" | "download";
 export type MediaViewMode = "grid" | "list";
 export type MediaSortKey = "name" | "type" | "duration" | "size";
 export type MediaSortOrder = "asc" | "desc";
@@ -101,6 +96,8 @@ interface AssetsPanelStore {
 	clearHighlight: () => void;
 
 	/* Media */
+	mediaSection: MediaSection;
+	setMediaSection: (section: MediaSection) => void;
 	mediaViewMode: MediaViewMode;
 	setMediaViewMode: (mode: MediaViewMode) => void;
 	mediaSortBy: MediaSortKey;
@@ -115,8 +112,14 @@ export const useAssetsPanelStore = create<AssetsPanelStore>()(
 			setActiveTab: (tab) => set({ activeTab: tab }),
 			highlightMediaId: null,
 			requestRevealMedia: (mediaId) =>
-				set({ activeTab: "media", highlightMediaId: mediaId }),
+				set({
+					activeTab: "media",
+					mediaSection: "files",
+					highlightMediaId: mediaId,
+				}),
 			clearHighlight: () => set({ highlightMediaId: null }),
+			mediaSection: "files",
+			setMediaSection: (section) => set({ mediaSection: section }),
 			mediaViewMode: "grid",
 			setMediaViewMode: (mode) => set({ mediaViewMode: mode }),
 			mediaSortBy: "name",

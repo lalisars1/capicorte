@@ -22,7 +22,7 @@ O QUE TEM NESTA VERSÃO
 - 29 transições entre clipes: dissolver, zoom rápido, falha digital, cubo, papel rasgado, vidro quebrado e outras.
 - Seguir objeto: textos, adesivos e formas acompanham algo que se move no vídeo.
 - Troca de resolução (480p a 4K) e de proporção durante a edição.
-- Aba do YouTube para baixar vídeos seus, livres ou com permissão de uso.
+- Download de vídeos do YouTube, na aba Mídia: seus, livres ou com permissão de uso.
 - Camada de áudio nos vídeos, com onda, volume e botão de silenciar.
 - 35 efeitos sonoros que funcionam sem internet.
 - Extração do áudio de vídeos, ou troca do vídeo só pelo som.
@@ -41,13 +41,13 @@ BOM SABER
   Apagar essa pasta apaga os projetos.
 - Seus vídeos e áudios não são enviados para a internet. O app usa a internet
   para baixar fontes, para ver no GitHub se há versão nova, nas legendas
-  automáticas, para baixar o modelo de transcrição, e nas abas do YouTube e
-  do Emoji.gg.
+  automáticas, para baixar o modelo de transcrição, no download do YouTube e
+  na aba do Emoji.gg.
 - O controle por IA vem desligado. Se você ligar, os textos e as imagens que a
   IA pedir vão para o serviço de IA que você conectou.
 - As imagens do Emoji.gg são enviadas por usuários. Veja a licença de cada uma;
   personagens e marcas podem ter outro dono.
-- A aba do YouTube baixa dois programas gratuitos (yt-dlp e QuickJS-ng) das
+- O download do YouTube usa dois programas gratuitos (yt-dlp e QuickJS-ng), baixados das
   páginas oficiais no GitHub, na primeira vez que você busca um vídeo.
   Se os downloads pararem de funcionar, clique em "Atualizar ferramentas".
 - Baixe só vídeos seus, de licença livre ou que você tenha permissão para usar.

@@ -2,7 +2,6 @@
 
 import { Download, RefreshCw, Search } from "lucide-react";
 import { useEffect, useState } from "react";
-import { PanelView } from "@/components/editor/panels/assets/views/base-panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
@@ -42,7 +41,7 @@ function getChoiceLabel({ choice }: { choice: YoutubeChoice }): string {
 		: quality;
 }
 
-export function YoutubeView() {
+export function YoutubeDownloader() {
 	const isReady = useYoutubeStore((state) => state.isReady);
 	const error = useYoutubeStore((state) => state.error);
 	const checkTools = useYoutubeStore((state) => state.checkTools);
@@ -52,7 +51,7 @@ export function YoutubeView() {
 	}, [checkTools]);
 
 	return (
-		<PanelView title="YouTube" contentClassName="flex flex-col gap-3 pb-4">
+		<>
 			<SearchVideo />
 			{error && (
 				<p role="alert" className="text-destructive text-xs">
@@ -60,7 +59,7 @@ export function YoutubeView() {
 				</p>
 			)}
 			<Footer canUpdate={isReady === true} />
-		</PanelView>
+		</>
 	);
 }
 

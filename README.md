@@ -15,7 +15,7 @@ Editor de vídeo gratuito para Windows, em português e com código aberto. Func
 - Textos, adesivos e formas que seguem um objeto no vídeo
 - 29 transições entre clipes: dissolver, zoom rápido, falha digital, cubo, papel rasgado, vidro quebrado e outras
 - Troca de resolução (480p a 4K) e de proporção durante a edição
-- Aba do YouTube para baixar vídeos seus, livres ou com permissão de uso
+- Download de vídeos do YouTube, na aba Mídia: seus, livres ou com permissão de uso
 - Camada de áudio nos vídeos, com onda, volume e botão de silenciar
 - 35 efeitos sonoros que funcionam sem internet
 - Extração do áudio de vídeos, ou troca do vídeo só pelo som
@@ -74,7 +74,7 @@ O app usa a biblioteca [SoundTouchJS](https://github.com/cutterbl/SoundTouchJS) 
 
 24 das transições vêm do projeto [GL Transitions](https://github.com/gl-transitions/gl-transitions), com licença MIT. O código, a licença e os nomes dos autores estão em [`apps/web/src/transitions/gl-transitions`](apps/web/src/transitions/gl-transitions).
 
-A aba do YouTube usa dois programas que não fazem parte do Capicorte: [yt-dlp](https://github.com/yt-dlp/yt-dlp) e [QuickJS-ng](https://github.com/quickjs-ng/quickjs). O app os baixa das páginas oficiais na primeira busca de um vídeo. O Capicorte não tem ligação com o YouTube.
+O download do YouTube usa dois programas que não fazem parte do Capicorte: [yt-dlp](https://github.com/yt-dlp/yt-dlp) e [QuickJS-ng](https://github.com/quickjs-ng/quickjs). O app os baixa das páginas oficiais na primeira busca de um vídeo. O Capicorte não tem ligação com o YouTube.
 
 A aba Emoji.gg mostra imagens enviadas por usuários ao site [emoji.gg](https://emoji.gg), cada uma com a sua licença. O Capicorte não tem ligação com o site.
 

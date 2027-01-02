@@ -1,15 +1,17 @@
 "use client";
 
-import { Pause, Play, Plus } from "lucide-react";
+import { Pause, Play, Plus, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PanelView } from "@/components/editor/panels/assets/views/base-panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Slider } from "@/components/ui/slider";
 import type { EditorCore } from "@/core";
 import { useEditor } from "@/editor/use-editor";
 import { addAssetToTimeline, addFileToProject } from "@/media/tools/store";
 import { encodeWav } from "@/media/tools/wav";
+import { useSoundPreviewStore } from "@/sounds/preview-store";
 import {
 	type LibrarySound,
 	renderLibrarySound,
@@ -64,11 +66,38 @@ function normalize(text: string): string {
 		.toLowerCase();
 }
 
+function PreviewVolume() {
+	const volume = useSoundPreviewStore((state) => state.volume);
+	const setVolume = useSoundPreviewStore((state) => state.setVolume);
+
+	return (
+		<div
+			className="text-muted-foreground flex items-center gap-2 pr-1 [&>svg]:size-4 [&>svg]:shrink-0"
+			title="Volume para ouvir os sons aqui. Não muda o volume no projeto"
+		>
+			{volume === 0 ? <VolumeX /> : <Volume2 />}
+			<Slider
+				aria-label="Volume para ouvir"
+				className="w-20"
+				value={[volume]}
+				max={100}
+				onValueChange={([next]) => setVolume(next)}
+			/>
+			<span className="w-9 text-right text-xs tabular-nums">{volume}%</span>
+		</div>
+	);
+}
+
 export function SoundLibraryView() {
 	const editor = useEditor();
 	const [query, setQuery] = useState("");
 	const [playingId, setPlayingId] = useState<string | null>(null);
 	const audioRef = useRef<HTMLAudioElement | null>(null);
+	const volume = useSoundPreviewStore((state) => state.volume);
+
+	useEffect(() => {
+		if (audioRef.current) audioRef.current.volume = volume / 100;
+	}, [volume]);
 
 	const stop = () => {
 		const audio = audioRef.current;
@@ -92,6 +121,7 @@ export function SoundLibraryView() {
 		stop();
 		if (wasPlaying) return;
 		const audio = new Audio(URL.createObjectURL(getSoundFile(sound)));
+		audio.volume = volume / 100;
 		audioRef.current = audio;
 		const finish = () => audioRef.current === audio && stop();
 		audio.addEventListener("ended", finish);
@@ -116,7 +146,7 @@ export function SoundLibraryView() {
 	const categories = [...new Set(found.map(({ category }) => category))];
 
 	return (
-		<PanelView title="Efeitos sonoros">
+		<PanelView title="Efeitos sonoros" actions={<PreviewVolume />}>
 			<Input
 				placeholder="Buscar som"
 				className="w-full"

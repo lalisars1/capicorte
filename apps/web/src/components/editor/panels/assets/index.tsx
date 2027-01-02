@@ -15,14 +15,12 @@ import { StickersView } from "@/stickers/components/assets-view";
 import { TextView } from "@/text/components/assets-view";
 import { EffectsView } from "@/effects/components/assets-view";
 import { TransitionsView } from "@/transitions/components/assets-view";
-import { YoutubeView } from "@/youtube/components/assets-view";
 
 export function AssetsPanel() {
 	const { activeTab } = useAssetsPanelStore();
 
 	const viewMap: Record<Tab, React.ReactNode> = {
 		media: <MediaView />,
-		youtube: <YoutubeView />,
 		// Online search needs a server, so the desktop app makes its own sounds
 		sounds: IS_DESKTOP ? <SoundLibraryView /> : <SoundsView />,
 		recording: <RecordingView />,

@@ -6,6 +6,8 @@ import { PanelView } from "@/components/editor/panels/assets/views/base-panel";
 import { MediaDragOverlay } from "@/components/editor/panels/assets/drag-overlay";
 import { DraggableItem } from "@/components/editor/panels/assets/draggable-item";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DownloadView } from "@/downloads/components/download-view";
 import { toast } from "sonner";
 import {
 	ContextMenu,
@@ -40,6 +42,7 @@ import {
 } from "@/selection";
 import { buildElementFromMedia } from "@/timeline/element-utils";
 import {
+	type MediaSection,
 	type MediaSortKey,
 	type MediaSortOrder,
 	type MediaViewMode,
@@ -66,6 +69,32 @@ import {
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 
 export function MediaView() {
+	const section = useAssetsPanelStore((state) => state.mediaSection);
+	const setSection = useAssetsPanelStore((state) => state.setMediaSection);
+	// Downloads run on the computer, which a website cannot do
+	if (!IS_DESKTOP) return <FilesView />;
+
+	return (
+		<div className="flex h-full flex-col">
+			<Tabs
+				value={section}
+				onValueChange={(value) => setSection(value as MediaSection)}
+				variant="underline"
+				className="h-11 shrink-0"
+			>
+				<TabsList aria-label="Mídia" className="h-full items-end">
+					<TabsTrigger value="files">Arquivos</TabsTrigger>
+					<TabsTrigger value="download">Baixar</TabsTrigger>
+				</TabsList>
+			</Tabs>
+			<div className="min-h-0 flex-1">
+				{section === "download" ? <DownloadView /> : <FilesView />}
+			</div>
+		</div>
+	);
+}
+
+function FilesView() {
 	const editor = useEditor();
 	const mediaFiles = useEditor((e) => e.media.getAssets());
 	const activeProject = useEditor((e) => e.project.getActive());
@@ -198,7 +227,7 @@ export function MediaView() {
 			<input {...fileInputProps} />
 
 			<PanelView
-				title="Arquivos"
+				title={IS_DESKTOP ? undefined : "Arquivos"}
 				actions={
 					<MediaActions
 						mediaViewMode={mediaViewMode}
@@ -540,7 +569,7 @@ function MediaActions({
 	const setActiveTab = useAssetsPanelStore((state) => state.setActiveTab);
 
 	return (
-		<div className="flex gap-1.5">
+		<div className="ml-auto flex gap-1.5">
 			<TooltipProvider>
 				{IS_DESKTOP && (
 					<Tooltip>
