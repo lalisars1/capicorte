@@ -36,6 +36,8 @@ const meta = JSON.parse(execFileSync("cargo", ["metadata", "--format-version", "
 for (const p of meta.packages) if (p.source) packages.set(`${p.name} ${p.version} (Rust)`, { license: p.license ?? "?", url: p.repository ?? "", text: text(path.dirname(p.manifest_path)) });
 const copied = path.join(web, "src/transitions/gl-transitions");
 packages.set("gl-transitions", { license: "MIT", url: "https://github.com/gl-transitions/gl-transitions", text: text(copied) });
+const rnnoise = path.join(web, "src/media/clip-sound/rnnoise");
+packages.set("RNNoise", { license: "BSD-3-Clause", url: "https://github.com/xiph/rnnoise", text: text(rnnoise) });
 const byText = new Map();
 let body = "LICENÇAS DE TERCEIROS\n\nComponentes de código aberto usados pelo Capicorte.\n\n";
 for (const [name, p] of [...packages].sort((a, b) => a[0].localeCompare(b[0]))) {

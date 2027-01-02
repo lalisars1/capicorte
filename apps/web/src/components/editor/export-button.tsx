@@ -12,6 +12,8 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Progress } from "@/components/ui/progress";
 import { Checkbox } from "@/components/ui/checkbox";
 import { saveExportedVideo } from "@/export/save";
+import { ExportsFolder } from "@/folders/components/exports-folder";
+import { IS_DESKTOP } from "@/site/desktop";
 import { Check, Copy, Download, RotateCcw, Upload } from "lucide-react";
 import {
 	EXPORT_FORMAT_VALUES,
@@ -229,7 +231,15 @@ function ExportPopover({
 									</Section>
 								</div>
 
-								<div className="p-3 pt-0">
+								<div className="flex flex-col gap-3 p-3 pt-0">
+									{IS_DESKTOP && (
+										<div className="flex flex-col gap-1.5">
+											<span className="text-muted-foreground text-xs">
+												Salvar em
+											</span>
+											<ExportsFolder />
+										</div>
+									)}
 									<Button onClick={handleExport} className="w-full gap-2">
 										<Download className="size-4" />
 										Exportar

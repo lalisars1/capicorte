@@ -20,7 +20,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use tauri::{
     ipc::{Channel, Response},
-    AppHandle, Manager, State, Url,
+    AppHandle, State, Url,
 };
 use crate::{
     job::{self, Job},
@@ -64,12 +64,8 @@ fn failed(error: impl std::fmt::Display) -> String {
 pub struct Downloads(Mutex<Option<Job>>);
 
 /// A folder for the files that the app works with.
-pub fn data_folder(app: &AppHandle, name: &str) -> Result<PathBuf> {
-    // Kept next to the browser profile, also when that one is moved
-    let base = match std::env::var_os("WEBVIEW2_USER_DATA_FOLDER") {
-        Some(path) => PathBuf::from(path),
-        None => app.path().app_local_data_dir().map_err(failed)?,
-    };
+pub fn data_folder(_app: &AppHandle, name: &str) -> Result<PathBuf> {
+    let base = crate::folders::data_folder().ok_or("no data folder")?;
     let folder = base.join(name);
     fs::create_dir_all(&folder).map_err(failed)?;
     Ok(folder)

@@ -1,12 +1,13 @@
 import { toast } from "sonner";
+import {
+	getExportsLabel,
+	refreshFolders,
+	useFoldersStore,
+} from "@/folders/store";
 import { isLinux } from "@/site/desktop";
 import { downloadBuffer, type ExportFormat, getExportMimeType } from ".";
 
 const CHUNK_BYTES = 16 * 1024 * 1024;
-
-/** The way systems in Portuguese show the folder. */
-const getFolderLabel = () =>
-	isLinux() ? "Vídeos/Capicorte" : "Vídeos\\Capicorte";
 
 /** Resolves to the name of the saved file, or null if that did not work. */
 async function saveInVideos({
@@ -46,17 +47,19 @@ export async function saveExportedVideo({
 	name: string;
 	format: ExportFormat;
 }): Promise<string> {
+	await refreshFolders();
 	const savedName = await saveInVideos({ buffer, name, format });
 	if (savedName) {
+		const folder = getExportsLabel(useFoldersStore.getState());
 		toast.success("Vídeo exportado", {
-			description: `${savedName} está em ${getFolderLabel()}`,
+			description: `${savedName} está em ${folder}`,
 			duration: 12_000,
 			action: {
 				label: "Abrir pasta",
 				onClick: () => void window.__TAURI__?.core.invoke("export_show"),
 			},
 		});
-		return `${getFolderLabel()}${isLinux() ? "/" : "\\"}${savedName}`;
+		return `${folder}${isLinux() ? "/" : "\\"}${savedName}`;
 	}
 	downloadBuffer({
 		buffer,
@@ -64,7 +67,9 @@ export async function saveExportedVideo({
 		mimeType: getExportMimeType({ format }),
 	});
 	toast.success("Vídeo exportado", {
-		description: "Ele está na pasta Downloads",
+		description: window.__TAURI__
+			? "Não deu para salvar na pasta escolhida. Ele está em Downloads."
+			: "Ele está na pasta Downloads",
 	});
 	return "Downloads";
 }

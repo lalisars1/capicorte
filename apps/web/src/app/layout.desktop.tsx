@@ -5,6 +5,7 @@ import "./globals.css";
 import "./desktop.css";
 import { TitleBar } from "../components/desktop/title-bar";
 import { UpdateNotice } from "../components/desktop/update-notice";
+import { MoveNotice } from "@/folders/components/move-notice";
 import { Toaster } from "../components/ui/sonner";
 import { TooltipProvider } from "../components/ui/tooltip";
 
@@ -27,6 +28,7 @@ export default function DesktopLayout({
 					<TooltipProvider>
 						<Toaster />
 						<UpdateNotice />
+						<MoveNotice />
 						<div className="bg-background flex h-dvh flex-col">
 							<TitleBar />
 							<div className="desktop-content">{children}</div>

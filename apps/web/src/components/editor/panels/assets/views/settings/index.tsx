@@ -37,13 +37,15 @@ import {
 	RESOLUTION_PRESETS,
 } from "@/canvas/resolution";
 import { useCanvasSize } from "@/canvas/use-canvas-size";
+import { FolderSettings } from "@/folders/components/folder-settings";
 import { McpSettings } from "@/mcp/components/mcp-settings";
 import { IS_DESKTOP } from "@/site/desktop";
 
-type SettingsView = "project-info" | "background" | "ai";
+const SETTINGS_VIEWS = ["project-info", "background", "folders", "ai"] as const;
+type SettingsView = (typeof SETTINGS_VIEWS)[number];
 
 function isSettingsView(value: string): value is SettingsView {
-	return value === "project-info" || value === "background" || value === "ai";
+	return SETTINGS_VIEWS.some((view) => view === value);
 }
 
 const PRESET_LABELS: Record<string, string> = {
@@ -173,6 +175,9 @@ export function SettingsView() {
 					<TabsList>
 						<TabsTrigger value="project-info">Projeto</TabsTrigger>
 						<TabsTrigger value="background">Fundo</TabsTrigger>
+						{IS_DESKTOP && (
+							<TabsTrigger value="folders">Pastas</TabsTrigger>
+						)}
 						{IS_DESKTOP && <TabsTrigger value="ai">IA</TabsTrigger>}
 					</TabsList>
 				</Tabs>
@@ -292,6 +297,7 @@ export function SettingsView() {
 				</div>
 			)}
 			{view === "background" && <BackgroundContent />}
+			{view === "folders" && <FolderSettings />}
 			{view === "ai" && <McpSettings />}
 		</PanelView>
 	);

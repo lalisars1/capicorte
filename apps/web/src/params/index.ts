@@ -177,7 +177,10 @@ interface BaseParamDefinition<TKey extends string = string> {
 	label: string;
 	group?: ParamGroup;
 	keyframable?: boolean;
-	dependencies?: Array<{ param: string; equals: ParamValue }>;
+	dependencies?: Array<
+		| { param: string; equals: ParamValue }
+		| { param: string; notEquals: ParamValue }
+	>;
 }
 
 export interface NumberParamDefinition<TKey extends string = string>

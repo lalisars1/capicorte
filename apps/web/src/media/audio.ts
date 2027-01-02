@@ -10,6 +10,9 @@ import type { MediaAsset } from "@/media/types";
 import { applyAudioMasteringToBuffer } from "@/media/audio-mastering";
 import type { AudioCapableElement } from "@/timeline/audio-state";
 import {
+	dBToLinear,
+	getElementVolume,
+	getFadeGain,
 	hasAnimatedVolume,
 	isElementMuted,
 	resolveEffectiveAudioGain,
@@ -17,6 +20,7 @@ import {
 import { doesElementHaveEnabledAudio } from "@/timeline/audio-separation";
 import { canElementHaveAudio, hasMediaId } from "@/timeline/element-utils";
 import { canTrackHaveAudio } from "@/timeline";
+import { type ClipSound, prepareClipSound } from "@/media/clip-sound/cache";
 import { mediaSupportsAudio } from "@/media/media-utils";
 import { getSourceTimeAtClipTime, renderRetimedBuffer } from "@/retime";
 import { Input, ALL_FORMATS, BlobSource, AudioBufferSink } from "mediabunny";
@@ -31,6 +35,8 @@ const EXPORT_SAMPLE_RATE = 44100;
 
 export interface CollectedAudioElement {
 	timelineElement: AudioCapableElement;
+	/** What the sound is read from, when it is a file of the project. */
+	asset?: MediaAsset;
 	buffer: AudioBuffer;
 	startTime: number;
 	duration: number;
@@ -133,6 +139,17 @@ export function timelineHasAudio({
 	);
 }
 
+/** The volume of a clip before it fades. Keyframes are seen to elsewhere. */
+function getConstantGain({
+	element,
+}: {
+	element: AudioCapableElement;
+}): number {
+	return isElementMuted({ element })
+		? 0
+		: dBToLinear(getElementVolume({ element }));
+}
+
 export async function collectAudioElements({
 	tracks,
 	mediaAssets,
@@ -159,16 +176,13 @@ export async function collectAudioElements({
 					if (!audioBuffer) return null;
 					return {
 						timelineElement: element,
+						asset: mediaAsset ?? undefined,
 						buffer: audioBuffer,
 						startTime: element.startTime / TICKS_PER_SECOND,
 						duration: element.duration / TICKS_PER_SECOND,
 						trimStart: element.trimStart / TICKS_PER_SECOND,
 						trimEnd: element.trimEnd / TICKS_PER_SECOND,
-						volume: resolveEffectiveAudioGain({
-							element,
-							trackMuted: false,
-							localTime: 0,
-						}),
+						volume: getConstantGain({ element }),
 						muted: isElementMuted({ element }),
 						retime: element.retime,
 					};
@@ -188,16 +202,13 @@ export async function collectAudioElements({
 					if (!audioBuffer) return null;
 					return {
 						timelineElement: element,
+						asset: mediaAsset,
 						buffer: audioBuffer,
 						startTime: element.startTime / TICKS_PER_SECOND,
 						duration: element.duration / TICKS_PER_SECOND,
 						trimStart: element.trimStart / TICKS_PER_SECOND,
 						trimEnd: element.trimEnd / TICKS_PER_SECOND,
-						volume: resolveEffectiveAudioGain({
-							element,
-							trackMuted: false,
-							localTime: 0,
-						}),
+						volume: getConstantGain({ element }),
 						muted: isElementMuted({ element }),
 						retime: element.retime,
 					};
@@ -361,6 +372,8 @@ export interface AudioClipSource {
 	volume: number;
 	muted: boolean;
 	retime?: RetimeConfig;
+	/** What is played in place of the sound of the file. */
+	sound?: ClipSound | null;
 }
 
 async function fetchLibraryAudioSource({
@@ -654,8 +667,22 @@ export async function createTimelineAudioBuffer({
 		sampleRate,
 	);
 
-	for (const element of audioElements) {
-		if (element.muted) continue;
+	for (const collected of audioElements) {
+		if (collected.muted) continue;
+
+		const sound = await prepareClipSound({
+			element: collected.timelineElement,
+			sourceKey: collected.asset?.id ?? collected.timelineElement.id,
+			source: collected.asset?.file ?? collected.buffer,
+			isRequired: true,
+		});
+		const element = sound
+			? {
+					...collected,
+					buffer: sound.buffer,
+					trimStart: collected.trimStart - sound.start,
+				}
+			: collected;
 
 		const renderedBuffer = shouldMaintainPitch({
 			rate: element.retime?.rate ?? 1,
@@ -833,6 +860,7 @@ function mixAudioChannels({
 	const outputStartSample = Math.floor(startTime * sampleRate);
 	const renderedLength = Math.ceil(elementDuration * sampleRate);
 
+	const isAnimated = hasAnimatedVolume({ element: element.timelineElement });
 	const outputChannels = 2;
 	for (let channel = 0; channel < outputChannels; channel++) {
 		const outputData = outputBuffer.getChannelData(channel);
@@ -852,12 +880,16 @@ function mixAudioChannels({
 			const lowerIndex = Math.floor(sourceIndex);
 			const upperIndex = Math.min(sourceData.length - 1, lowerIndex + 1);
 			const fraction = sourceIndex - lowerIndex;
-			const gain = hasAnimatedVolume({ element: element.timelineElement })
+			const gain = isAnimated
 				? resolveEffectiveAudioGain({
 						element: element.timelineElement,
 						localTime: clipTime,
 					})
-				: element.volume;
+				: element.volume *
+					getFadeGain({
+						element: element.timelineElement,
+						localTime: clipTime,
+					});
 			outputData[outputIndex] +=
 				(sourceData[lowerIndex] * (1 - fraction) +
 					sourceData[upperIndex] * fraction) *

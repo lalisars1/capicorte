@@ -13,6 +13,7 @@ import {
 } from "mediabunny";
 import { limitPeaks, normalizeLoudness } from "./loudness";
 import { reduceNoise } from "./noise-reduction";
+import { buildVoiceNodes } from "./voice-nodes";
 import { encodeWav } from "./wav";
 
 const OUTPUT_SAMPLE_RATE = 48000;
@@ -131,31 +132,7 @@ async function renderVoiceChain({
 		OUTPUT_SAMPLE_RATE,
 	);
 	const source = new AudioBufferSourceNode(context, { buffer });
-	const nodes: AudioNode[] = [source];
-	if (boost > 0) {
-		nodes.push(
-			new BiquadFilterNode(context, { type: "highpass", frequency: 80 }),
-			new BiquadFilterNode(context, {
-				type: "peaking",
-				frequency: 250,
-				Q: 0.8,
-				gain: -3 * boost,
-			}),
-			new BiquadFilterNode(context, {
-				type: "peaking",
-				frequency: 3000,
-				Q: 0.7,
-				gain: 6 * boost,
-			}),
-			new DynamicsCompressorNode(context, {
-				threshold: -28,
-				knee: 12,
-				ratio: 1 + 4 * boost,
-				attack: 0.005,
-				release: 0.15,
-			}),
-		);
-	}
+	const nodes = [source, ...buildVoiceNodes({ context, boost })];
 	for (let i = 1; i < nodes.length; i++) nodes[i - 1].connect(nodes[i]);
 	nodes[nodes.length - 1].connect(context.destination);
 	source.start();

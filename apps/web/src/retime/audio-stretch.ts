@@ -1,9 +1,11 @@
-import { PitchShifter } from "soundtouchjs";
 import { clampRetimeRate, shouldMaintainPitch } from "@/retime/rate";
 import type { RetimeConfig } from "@/timeline";
 import { getSourceTimeAtClipTime } from "./resolve";
+import { stretchSound } from "./stretch";
 
 const RATE_EPSILON = 1e-6;
+/** What comes around the clip in the file, used where pieces are joined. */
+const MARGIN_SECONDS = 0.25;
 
 function sampleLinear({
 	channelData,
@@ -81,8 +83,15 @@ async function buildPitchPreservedBuffer({
 	targetSampleRate: number;
 }): Promise<AudioBuffer> {
 	const nativeSampleRate = sourceBuffer.sampleRate;
-	const sourceDuration = clipDuration * rate;
-	const startSample = Math.max(0, Math.floor(trimStart * nativeSampleRate));
+	const startSample = Math.max(
+		0,
+		Math.floor((trimStart - MARGIN_SECONDS) * nativeSampleRate),
+	);
+	const sourceDuration =
+		trimStart -
+		startSample / nativeSampleRate +
+		clipDuration * rate +
+		MARGIN_SECONDS;
 	const numSourceSamples = Math.max(
 		1,
 		Math.ceil(sourceDuration * nativeSampleRate),
@@ -91,8 +100,7 @@ async function buildPitchPreservedBuffer({
 	const actualSamples = Math.max(1, Math.min(numSourceSamples, available));
 	const numChannels = Math.max(1, Math.min(2, sourceBuffer.numberOfChannels));
 
-	// Resample to targetSampleRate first — soundtouchjs reads raw channel data
-	// and does not respect the source buffer's native sample rate.
+	// Stretching works on the samples and knows nothing about their rate
 	const resampledLength = Math.max(
 		1,
 		Math.ceil(sourceDuration * targetSampleRate),
@@ -128,16 +136,26 @@ async function buildPitchPreservedBuffer({
 		1,
 		Math.ceil(clipDuration * targetSampleRate),
 	);
-	const stretchCtx = new OfflineAudioContext(
-		numChannels,
-		outputSamples,
-		targetSampleRate,
-	);
-	const shifter = new PitchShifter(stretchCtx, resampledBuffer, 4096);
-	shifter.tempo = rate;
-	shifter.pitch = 1;
-	shifter.connect(stretchCtx.destination);
-	return stretchCtx.startRendering();
+	const channels = await stretchSound({
+		channels: Array.from({ length: numChannels }, (_, channel) =>
+			resampledBuffer.getChannelData(channel),
+		),
+		start: Math.round(
+			trimStart * targetSampleRate -
+				(startSample / nativeSampleRate) * targetSampleRate,
+		),
+		length: outputSamples,
+		tempo: rate,
+	});
+	const result = new AudioBuffer({
+		length: outputSamples,
+		numberOfChannels: numChannels,
+		sampleRate: targetSampleRate,
+	});
+	for (const [index, channel] of channels.entries()) {
+		result.getChannelData(index).set(channel);
+	}
+	return result;
 }
 
 export async function renderRetimedBuffer({

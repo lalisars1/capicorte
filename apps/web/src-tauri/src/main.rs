@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod exports;
+mod folders;
 mod fonts;
 mod job;
 #[cfg(target_os = "linux")]
@@ -10,7 +11,7 @@ mod recording;
 mod updater;
 mod youtube;
 
-use tauri::{RunEvent, Url, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, RunEvent, Url, WebviewUrl, WebviewWindowBuilder};
 
 /// The window only ever shows the files bundled with the app.
 fn is_app_url(url: &Url) -> bool {
@@ -20,15 +21,76 @@ fn is_app_url(url: &Url) -> bool {
     ) || matches!(url.scheme(), "blob" | "about")
 }
 
+fn open_main(app: &AppHandle) -> tauri::Result<()> {
+    let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
+        .title("Capicorte")
+        .inner_size(1440.0, 900.0)
+        .center()
+        // The page draws its own title bar, see title-bar.tsx
+        .decorations(false)
+        .shadow(true)
+        // Below 1024px the editor shows its "desktop only" screen
+        .min_inner_size(1040.0, 640.0)
+        // Let the page receive files dropped from the file manager
+        .disable_drag_drop_handler()
+        .on_navigation(is_app_url);
+    if let Some(folder) = folders::profile_folder() {
+        window = window.data_directory(folder);
+    }
+    #[cfg(target_os = "linux")]
+    linux::finish(&linux::configure(window).build()?)?;
+    #[cfg(not(target_os = "linux"))]
+    window.build()?;
+    Ok(())
+}
+
+/// Shows a small window, with a profile of its own, until the projects are in
+/// their new folder. Closing it ends the app, and the move starts again later.
+fn move_projects(app: &AppHandle) -> tauri::Result<()> {
+    let profile = std::env::temp_dir().join("capicorte-mover");
+    let window = WebviewWindowBuilder::new(app, "moving", WebviewUrl::App("mover.html".into()))
+        .title("Capicorte")
+        .inner_size(420.0, 150.0)
+        .center()
+        .resizable(false)
+        .data_directory(profile)
+        .on_navigation(is_app_url)
+        .build()?;
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let mut shown = 0;
+        folders::finish_move(|done, total| {
+            let percent = done * 100 / total.max(1);
+            if percent > shown {
+                shown = percent;
+                let _ = window.eval(format!(
+                    "document.getElementById('bar').style.width='{percent}%'"
+                ));
+            }
+        });
+        // The app ends with its last window, so the other one has to come first
+        if let Err(error) = open_main(&app) {
+            eprintln!("Could not open the window: {error}");
+            app.exit(1);
+        }
+        let _ = window.destroy();
+    });
+    Ok(())
+}
+
 fn main() {
     if std::env::args_os().nth(1).is_some_and(|argument| argument == "--mcp") {
         return mcp::bridge::run();
     }
     #[cfg(target_os = "linux")]
     linux::prepare();
+    if !folders::find_projects() {
+        return;
+    }
     tauri::Builder::default()
         .manage(youtube::Downloads::default())
         .manage(exports::Exports::default())
+        .manage(folders::Picked::default())
         .manage(mcp::Mcp::default())
         .manage(recording::Recorder::default())
         .invoke_handler(tauri::generate_handler![
@@ -39,6 +101,12 @@ fn main() {
             exports::export_finish,
             exports::export_cancel,
             exports::export_show,
+            folders::folders_status,
+            folders::folders_outcome,
+            folders::folders_pick,
+            folders::folders_set_exports,
+            folders::folders_move_projects,
+            folders::folders_delete_previous,
             fonts::installed_fonts,
             mcp::mcp_status,
             mcp::mcp_listen,
@@ -64,22 +132,11 @@ fn main() {
         .setup(|app| {
             updater::remove_previous_versions();
             mcp::start_if_enabled(app.handle());
-            let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
-                .title("Capicorte")
-                .inner_size(1440.0, 900.0)
-                .center()
-                // The page draws its own title bar, see title-bar.tsx
-                .decorations(false)
-                .shadow(true)
-                // Below 1024px the editor shows its "desktop only" screen
-                .min_inner_size(1040.0, 640.0)
-                // Let the page receive files dropped from the file manager
-                .disable_drag_drop_handler()
-                .on_navigation(is_app_url);
-            #[cfg(target_os = "linux")]
-            linux::finish(&linux::configure(window).build()?)?;
-            #[cfg(not(target_os = "linux"))]
-            window.build()?;
+            if folders::is_moving() {
+                move_projects(app.handle())?;
+            } else {
+                open_main(app.handle())?;
+            }
             Ok(())
         })
         .build(tauri::generate_context!())

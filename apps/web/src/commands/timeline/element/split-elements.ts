@@ -10,6 +10,8 @@ import { isRetimableElement } from "@/timeline";
 import { splitAnimationsAtTime } from "@/animation";
 import { getSourceSpanAtClipTime } from "@/retime";
 import { withoutTransition } from "@/transitions";
+import { withoutTextMotion } from "@/text/motion";
+import { withoutFade } from "@/timeline/audio-state";
 import {
 	addMediaTime,
 	type MediaTime,
@@ -176,7 +178,10 @@ export class SplitElementsCommand extends Command {
 					});
 					splitResult = [
 						{
-							...element,
+							...withoutFade({
+								element: withoutTextMotion({ element, side: "out" }),
+								side: "out",
+							}),
 							duration: leftVisibleDuration,
 							trimEnd: leftTrimEnd,
 							name: `${element.name} (esquerda)`,
@@ -184,7 +189,13 @@ export class SplitElementsCommand extends Command {
 							...(retimeRef !== undefined ? { retime: retimeRef } : {}),
 						},
 						{
-							...withoutTransition(element),
+							...withoutFade({
+								element: withoutTextMotion({
+									element: withoutTransition(element),
+									side: "in",
+								}),
+								side: "in",
+							}),
 							id: secondElementId,
 							startTime: this.splitTime,
 							duration: rightVisibleDuration,

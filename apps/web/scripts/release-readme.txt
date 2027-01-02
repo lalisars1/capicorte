@@ -27,17 +27,22 @@ O QUE TEM NESTA VERSÃO
 - 35 efeitos sonoros que funcionam sem internet.
 - Extração do áudio de vídeos, ou troca do vídeo só pelo som.
 - Gravação de voz, com escolha do microfone.
-- Melhoria de áudio: remover ruído, destacar a voz e corrigir volume baixo.
+- Controles de áudio em cada clipe: melhorar a voz com um clique, remover ruído,
+  fade in e fade out, graves, agudos, tom da voz e efeitos como eco e telefone.
+- 36 modelos de texto: estilos prontos, entradas e textos em movimento.
+- Escolha das pastas dos vídeos exportados e dos projetos.
 - Adesivos: desenhos, emojis, bandeiras, formas e imagens do Emoji.gg.
 - Fontes instaladas no computador e do Google Fonts.
 - Controle por IA, desligado por padrão: o Claude e outros programas com MCP podem editar os projetos.
 - Aviso de versão nova, com atualização por um clique.
 
 BOM SABER
-- Os vídeos exportados vão para a pasta Vídeos\Capicorte.
+- Os vídeos exportados vão para a pasta Vídeos\Capicorte, ou para a que você
+  escolher em Configurações > Pastas.
 - Durante a exportação, não clique fora da janelinha: isso cancela.
 - Os projetos ficam neste computador, em
   %LOCALAPPDATA%\local.opencut.classic
+  ou na pasta que você escolher em Configurações > Pastas.
   Apagar essa pasta apaga os projetos.
 - Seus vídeos e áudios não são enviados para a internet. O app usa a internet
   para baixar fontes, para ver no GitHub se há versão nova, nas legendas
@@ -64,6 +69,8 @@ Este programa usa a biblioteca SoundTouchJS 0.3.0, coberta pela licença
 GNU LGPL 2.1. Direitos autorais: Olli Parviainen, Ryan Berdeen, Jakub Fiala e
 Steve "Cutter" Blades.
 Código da biblioteca: https://github.com/cutterbl/SoundTouchJS
+
+A limpeza de ruído por IA usa o RNNoise (licença BSD).
 
 O texto dessa licença e as dos outros componentes estão em
 LICENCAS-DE-TERCEIROS.txt.

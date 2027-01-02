@@ -20,7 +20,9 @@ Editor de vídeo gratuito para Windows, em português e com código aberto. Func
 - 35 efeitos sonoros que funcionam sem internet
 - Extração do áudio de vídeos, ou troca do vídeo só pelo som
 - Gravação de voz, com escolha do microfone
-- Melhoria de áudio: remover ruído, destacar a voz e corrigir volume baixo
+- Controles de áudio em cada clipe: melhorar a voz com um clique, remover ruído, fade in e fade out, graves, agudos, tom da voz e efeitos
+- 36 modelos de texto: estilos prontos, entradas e textos em movimento
+- Escolha das pastas dos vídeos exportados e dos projetos
 - Adesivos: desenhos, emojis, bandeiras, formas e imagens do Emoji.gg
 - Fontes instaladas no computador e do Google Fonts
 - Controle por IA, desligado por padrão: o Claude e outros programas com MCP podem editar os projetos
@@ -71,6 +73,8 @@ O app só aceita atualizações assinadas com a chave privada do projeto, que n�
 O Capicorte foi feito com base no [OpenCut Classic](https://github.com/opencut-app/opencut-classic). Ele não é um produto do OpenCut e não tem ligação com a equipe dele. O código usa a [licença MIT](LICENSE).
 
 O app usa a biblioteca [SoundTouchJS](https://github.com/cutterbl/SoundTouchJS) 0.3.0, coberta pela GNU LGPL 2.1. O código e a licença dela estão em [`third-party/soundtouchjs`](third-party/soundtouchjs). Para usar uma versão modificada, troque os arquivos em `node_modules/soundtouchjs` depois do `bun install` e compile o app de novo.
+
+A limpeza de ruído por IA usa o [RNNoise](https://github.com/xiph/rnnoise), com licença BSD, na versão compilada pelo [projeto da Jitsi](https://github.com/jitsi/rnnoise-wasm), com licença Apache 2.0. A licença do RNNoise está em [`apps/web/src/media/clip-sound/rnnoise`](apps/web/src/media/clip-sound/rnnoise).
 
 24 das transições vêm do projeto [GL Transitions](https://github.com/gl-transitions/gl-transitions), com licença MIT. O código, a licença e os nomes dos autores estão em [`apps/web/src/transitions/gl-transitions`](apps/web/src/transitions/gl-transitions).
 

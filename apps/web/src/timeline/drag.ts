@@ -16,6 +16,8 @@ export interface MediaDragData extends BaseDragData {
 export interface TextDragData extends BaseDragData {
 	type: "text";
 	content: string;
+	/** The look and the movement of a ready-made text. */
+	params?: ParamValues;
 }
 
 export interface StickerDragData extends BaseDragData {

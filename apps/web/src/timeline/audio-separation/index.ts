@@ -1,6 +1,7 @@
 import { cloneAnimations } from "@/animation";
 import type { ElementAnimations } from "@/animation/types";
 import type { MediaAsset } from "@/media/types";
+import { isSoundParam } from "@/media/clip-sound/settings";
 import { DEFAULTS } from "@/timeline/defaults";
 import type {
 	CreateUploadAudioElement,
@@ -93,6 +94,11 @@ export function buildSeparatedAudioElement({
 					? sourceElement.params.volume
 					: DEFAULTS.element.volume,
 			muted: sourceElement.params.muted === true,
+			...Object.fromEntries(
+				Object.entries(sourceElement.params).filter(([key]) =>
+					isSoundParam({ key }),
+				),
+			),
 		},
 		retime: sourceElement.retime
 			? {

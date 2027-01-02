@@ -14,7 +14,9 @@ use std::{
 
 use serde_json::{json, Value};
 
-use super::{data_folder, failure, read_message, write_message, Session, SESSION_FILE};
+use crate::folders::data_folder;
+
+use super::{failure, read_message, write_message, Session, SESSION_FILE};
 
 /// The page has the same list, see `src/mcp/tools.ts`.
 const TOOLS: &str = include_str!("../../../src/mcp/tools.json");

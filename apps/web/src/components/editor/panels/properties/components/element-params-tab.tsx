@@ -135,12 +135,12 @@ function isVisible({
 	param: ElementParamDefinition;
 	values: ParamValues;
 }): boolean {
-	return (param.dependencies ?? []).every((dependency) =>
-		areParamValuesEqual({
-			left: values[dependency.param],
-			right: dependency.equals,
-		}),
-	);
+	return (param.dependencies ?? []).every((dependency) => {
+		const value = values[dependency.param];
+		return "equals" in dependency
+			? areParamValuesEqual({ left: value, right: dependency.equals })
+			: !areParamValuesEqual({ left: value, right: dependency.notEquals });
+	});
 }
 
 function areParamValuesEqual({

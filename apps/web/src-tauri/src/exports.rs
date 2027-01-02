@@ -1,4 +1,4 @@
-//! Saves exported videos in "Videos\Capicorte".
+//! Saves exported videos in "Videos\Capicorte", or where the user wants them.
 //!
 //! Not in the documents, which OneDrive often copies to the cloud.
 //!
@@ -16,6 +16,8 @@ use tauri::{
     ipc::{InvokeBody, Request},
     AppHandle, Manager, State,
 };
+
+use crate::folders;
 
 const FOLDER: &str = "Capicorte";
 const EXTENSIONS: [&str; 2] = ["mp4", "webm"];
@@ -52,7 +54,10 @@ fn videos(app: &AppHandle) -> Result<PathBuf> {
 fn folder(app: &AppHandle) -> Result<PathBuf> {
     let folder = match std::env::var_os("CAPICORTE_EXPORTS_DIR") {
         Some(path) => PathBuf::from(path),
-        None => videos(app)?.join(FOLDER),
+        None => match folders::exports_folder() {
+            Some(path) => path,
+            None => videos(app)?.join(FOLDER),
+        },
     };
     fs::create_dir_all(&folder).map_err(failed)?;
     Ok(folder)

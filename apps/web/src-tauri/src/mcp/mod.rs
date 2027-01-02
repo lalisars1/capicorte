@@ -47,6 +47,8 @@ const EXTENSIONS: [&str; 22] = [
     "png", "jpg", "jpeg", "webp", "gif", "bmp", "svg", "avif", "ico",
 ];
 
+use crate::folders::data_folder;
+
 type Result<T> = std::result::Result<T, String>;
 
 fn failed(error: impl std::fmt::Display) -> String {
@@ -56,24 +58,6 @@ fn failed(error: impl std::fmt::Display) -> String {
 /// The answer to a call that did not reach a tool.
 fn failure(text: &str) -> Value {
     json!({ "content": [{ "type": "text", "text": text }], "isError": true })
-}
-
-/// Found without a window, because the bridge has none. Next to the browser
-/// profile, also when that one is moved.
-fn data_folder() -> Option<PathBuf> {
-    let variable = |name| std::env::var_os(name).filter(|value| !value.is_empty());
-    if let Some(path) = variable("WEBVIEW2_USER_DATA_FOLDER") {
-        return Some(path.into());
-    }
-    #[cfg(windows)]
-    let base = variable("LOCALAPPDATA").map(PathBuf::from).or_else(|| {
-        variable("USERPROFILE").map(|home| PathBuf::from(home).join("AppData").join("Local"))
-    });
-    #[cfg(not(windows))]
-    let base = variable("XDG_DATA_HOME")
-        .map(PathBuf::from)
-        .or_else(|| variable("HOME").map(|home| PathBuf::from(home).join(".local").join("share")));
-    Some(base?.join("local.opencut.classic"))
 }
 
 fn data_file(name: &str) -> Result<PathBuf> {

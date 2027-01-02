@@ -2,7 +2,9 @@ import { BaseNode } from "./base-node";
 import type { TextElement } from "@/timeline";
 import type { CanvasEffectInstance, EffectPass } from "@/effects/types";
 import type { BlendMode, Transform } from "@/rendering";
-import { drawMeasuredTextLayout } from "@/text/primitives";
+import { drawStyledText } from "@/text/draw";
+import type { TextMotion } from "@/text/motion";
+import { readTextStyle } from "@/text/style";
 import type { MeasuredTextElement } from "@/text/measure-element";
 
 export type TextNodeParams = TextElement & {
@@ -22,6 +24,8 @@ export interface ResolvedTextNodeState {
 	effectPasses: EffectPass[][];
 	canvasEffects: CanvasEffectInstance[];
 	measuredText: MeasuredTextElement;
+	/** Null while nothing moves. */
+	motion: TextMotion | null;
 }
 
 export class TextNode extends BaseNode<TextNodeParams, ResolvedTextNodeState> {}
@@ -49,13 +53,15 @@ export function renderTextToContext({
 		ctx.rotate((resolved.transform.rotate * Math.PI) / 180);
 	}
 
-	drawMeasuredTextLayout({
+	drawStyledText({
 		ctx,
 		layout: resolved.measuredText,
 		textColor: resolved.textColor,
 		background: resolved.measuredText.resolvedBackground,
 		backgroundColor: resolved.backgroundColor,
 		textBaseline: baseline,
+		style: readTextStyle({ params: node.params.params }),
+		motion: resolved.motion,
 	});
 
 	ctx.restore();

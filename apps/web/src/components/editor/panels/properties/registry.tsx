@@ -22,9 +22,12 @@ import {
 	MagicWand05Icon,
 	DashboardSpeed02Icon,
 	CenterFocusIcon,
+	PaintBrush01Icon,
+	PlayCircleIcon,
 } from "@hugeicons/core-free-icons";
 import { ElementParamsTab } from "./components/element-params-tab";
 import { ClipEffectsTab, StandaloneEffectTab } from "@/effects/components/effects-tab";
+import { AudioTab } from "@/media/clip-sound/components/audio-tab";
 import { MasksTab } from "@/masks/components/masks-tab";
 import { SpeedTab } from "@/speed/components/speed-tab";
 import { GraphicTab } from "@/graphics/components/graphic-tab";
@@ -41,7 +44,6 @@ const TRANSFORM_PARAM_KEYS = [
 ] as const;
 
 const BLENDING_PARAM_KEYS = ["opacity", "blendMode"] as const;
-const AUDIO_PARAM_KEYS = ["volume", "muted"] as const;
 const TEXT_PARAM_KEYS = [
 	"content",
 	"fontFamily",
@@ -60,6 +62,33 @@ const TEXT_PARAM_KEYS = [
 	"background.paddingY",
 	"background.offsetX",
 	"background.offsetY",
+] as const;
+
+const TEXT_STYLE_PARAM_KEYS = [
+	"gradient.enabled",
+	"gradient.color",
+	"stroke.enabled",
+	"stroke.color",
+	"stroke.width",
+	"fill.enabled",
+	"glow.enabled",
+	"glow.color",
+	"glow.size",
+	"shadow.type",
+	"shadow.color",
+	"shadow.x",
+	"shadow.y",
+	"shadow.blur",
+] as const;
+
+const TEXT_ANIMATION_PARAM_KEYS = [
+	"animation.in",
+	"animation.inDuration",
+	"animation.loop",
+	"animation.speed",
+	"animation.highlightColor",
+	"animation.out",
+	"animation.outDuration",
 ] as const;
 
 export type TabContentProps = {
@@ -128,12 +157,7 @@ function buildAudioTab({
 		label: "Áudio",
 		icon: <HugeiconsIcon icon={MusicNote03Icon} size={16} />,
 		content: ({ trackId }) => (
-			<ElementParamsTab
-				element={element}
-				trackId={trackId}
-				paramKeys={AUDIO_PARAM_KEYS}
-				sectionKey="audio"
-			/>
+			<AudioTab element={element} trackId={trackId} />
 		),
 	};
 }
@@ -210,6 +234,46 @@ function buildTextTab({ element }: { element: TextElement }): PropertiesTabDef {
 	};
 }
 
+function buildTextStyleTab({
+	element,
+}: {
+	element: TextElement;
+}): PropertiesTabDef {
+	return {
+		id: "text-style",
+		label: "Estilo",
+		icon: <HugeiconsIcon icon={PaintBrush01Icon} size={16} />,
+		content: ({ trackId }) => (
+			<ElementParamsTab
+				element={element}
+				trackId={trackId}
+				paramKeys={TEXT_STYLE_PARAM_KEYS}
+				sectionKey="text-style"
+			/>
+		),
+	};
+}
+
+function buildTextAnimationTab({
+	element,
+}: {
+	element: TextElement;
+}): PropertiesTabDef {
+	return {
+		id: "text-animation",
+		label: "Animação",
+		icon: <HugeiconsIcon icon={PlayCircleIcon} size={16} />,
+		content: ({ trackId }) => (
+			<ElementParamsTab
+				element={element}
+				trackId={trackId}
+				paramKeys={TEXT_ANIMATION_PARAM_KEYS}
+				sectionKey="text-animation"
+			/>
+		),
+	};
+}
+
 function buildGraphicTab({
 	element,
 }: {
@@ -247,6 +311,8 @@ function getTextConfig({
 		defaultTab: "text",
 		tabs: [
 			buildTextTab({ element }),
+			buildTextStyleTab({ element }),
+			buildTextAnimationTab({ element }),
 			buildTransformTab({ element }),
 			buildTrackingTab({ element }),
 			buildBlendingTab({ element }),

@@ -25,6 +25,7 @@ import {
 	getTextMeasurementContext,
 	measureTextElement,
 } from "@/text/measure-element";
+import { resolveTextMotion } from "@/text/motion";
 import { resolveColorAtTime, resolveOpacityAtTime } from "@/animation/values";
 import { resolveTransformAtTime } from "@/rendering/animation-values";
 import { videoCache } from "@/services/video-cache/service";
@@ -446,6 +447,12 @@ function resolveTextNode({
 			canvasHeight: node.params.canvasHeight,
 			localTime,
 			ctx: getTextMeasurementContext(),
+		}),
+		motion: resolveTextMotion({
+			params: node.params.params,
+			seconds: localTime / TICKS_PER_SECOND,
+			duration: node.params.duration / TICKS_PER_SECOND,
+			trimStart: node.params.trimStart / TICKS_PER_SECOND,
 		}),
 	};
 }

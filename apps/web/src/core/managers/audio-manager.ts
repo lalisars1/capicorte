@@ -4,8 +4,15 @@ import { clampRetimeRate, shouldMaintainPitch } from "@/retime/rate";
 import type { AudioClipSource } from "@/media/audio";
 import { createAudioContext, collectAudioClips } from "@/media/audio";
 import {
+	getReadyClipSound,
+	prepareClipSound,
+} from "@/media/clip-sound/cache";
+import { readClipSound } from "@/media/clip-sound/settings";
+import {
 	buildAudioGainAutomation,
 	hasAnimatedVolume,
+	hasFade,
+	resolveEffectiveAudioGain,
 } from "@/timeline/audio-state";
 import { createAudioMasteringChain } from "@/media/audio-mastering";
 import {
@@ -18,10 +25,17 @@ import {
 	AudioBufferSink,
 	BlobSource,
 	Input,
+	InputDisposedError,
 	type WrappedAudioBuffer,
 } from "mediabunny";
 
+/** How long before a clip its sound starts being made, while playing. */
+const PREPARE_AHEAD_SECONDS = 30;
+/** So that dragging a control does not make the sound at every step. */
+const PREPARE_DELAY_MS = 400;
+
 export class AudioManager {
+	private prepareTimer: number | null = null;
 	private audioContext: AudioContext | null = null;
 	private masterGain: GainNode | null = null;
 	private playbackStartTime = 0;
@@ -58,6 +72,7 @@ export class AudioManager {
 	}
 
 	dispose(): void {
+		if (this.prepareTimer) window.clearTimeout(this.prepareTimer);
 		this.stopPlayback();
 		for (const unsub of this.unsubscribers) {
 			unsub();
@@ -112,6 +127,7 @@ export class AudioManager {
 		this.disposeSinks();
 		this.preparedClipBuffers.clear();
 		this.decodedBuffers.clear();
+		this.prepareSoundsSoon();
 
 		if (!this.editor.playback.getIsPlaying()) return;
 
@@ -119,6 +135,51 @@ export class AudioManager {
 			time: this.editor.playback.getCurrentTime() / TICKS_PER_SECOND,
 		});
 	};
+
+	private prepareSoundsSoon(): void {
+		if (typeof window === "undefined") return;
+		if (this.prepareTimer) window.clearTimeout(this.prepareTimer);
+		this.prepareTimer = window.setTimeout(() => {
+			this.prepareTimer = null;
+			void this.prepareSounds();
+		}, PREPARE_DELAY_MS);
+	}
+
+	/** Leaves the next sounds ready, so that pressing play already has them. */
+	private async prepareSounds(): Promise<void> {
+		const scene = this.editor.scenes.getActiveSceneOrNull();
+		if (!scene) return;
+		const clips = await collectAudioClips({
+			tracks: scene.tracks,
+			mediaAssets: this.editor.media.getAssets(),
+		});
+		const time = this.editor.playback.getCurrentTime() / TICKS_PER_SECOND;
+		for (const clip of clips) {
+			if (clip.startTime > time + PREPARE_AHEAD_SECONDS) continue;
+			if (clip.startTime + clip.duration < time) continue;
+			this.prepareSound({ clip });
+		}
+	}
+
+	private prepareSound({ clip }: { clip: AudioClipSource }): void {
+		if (clip.muted || !readClipSound({ params: clip.timelineElement.params })) {
+			return;
+		}
+		const source = { element: clip.timelineElement, sourceKey: clip.sourceKey };
+		if (getReadyClipSound(source)) return;
+		void prepareClipSound({ ...source, source: clip.file }).then((sound) => {
+			// The sound of the file was being played while this one was made
+			const isPlayingWithout = this.clips.some(
+				(playing) =>
+					playing.timelineElement === clip.timelineElement &&
+					this.activeClipIds.has(playing.id) &&
+					!playing.sound,
+			);
+			if (!sound || !isPlayingWithout) return;
+			if (!this.editor.playback.getIsPlaying()) return;
+			void this.startPlayback({ time: this.getPlaybackTime() });
+		});
+	}
 
 	private ensureAudioContext(): AudioContext | null {
 		if (this.audioContext) return this.audioContext;
@@ -191,7 +252,15 @@ export class AudioManager {
 
 			const clipEnd = clip.startTime + clip.duration;
 			if (clipEnd <= currentTime) continue;
+			if (clip.startTime <= currentTime + PREPARE_AHEAD_SECONDS) {
+				this.prepareSound({ clip });
+			}
 			if (clip.startTime > windowEnd) continue;
+
+			clip.sound = getReadyClipSound({
+				element: clip.timelineElement,
+				sourceKey: clip.sourceKey,
+			});
 
 			this.activeClipIds.add(clip.id);
 			if (this.shouldUsePreparedClipBuffer({ clip })) {
@@ -201,7 +270,7 @@ export class AudioManager {
 					sessionId: this.playbackSessionId,
 				});
 			} else {
-				void this.runClipIterator({
+				this.playClip({
 					clip,
 					startTime: currentTime,
 					sessionId: this.playbackSessionId,
@@ -229,6 +298,18 @@ export class AudioManager {
 			source.disconnect();
 		}
 		this.queuedSources.clear();
+	}
+
+	private playClip(args: {
+		clip: AudioClipSource;
+		startTime: number;
+		sessionId: number;
+	}): void {
+		this.runClipIterator(args).catch((error) => {
+			// The file is closed when the clip changes, maybe while it is read
+			if (error instanceof InputDisposedError) return;
+			console.error("Failed to play the sound of a clip:", error);
+		});
 	}
 
 	private async runClipIterator({
@@ -319,7 +400,7 @@ export class AudioManager {
 						}
 						const resyncStartTime = this.getPlaybackTime();
 						this.clipIterators.delete(clip.id);
-						void this.runClipIterator({
+						this.playClip({
 							clip,
 							startTime: resyncStartTime,
 							sessionId,
@@ -328,6 +409,26 @@ export class AudioManager {
 					}
 					continue;
 				}
+			}
+
+			if (hasFade({ element: clip.timelineElement })) {
+				// Each piece is a few hundredths of a second long
+				const gainAt = (localTime: number) =>
+					resolveEffectiveAudioGain({
+						element: clip.timelineElement,
+						localTime,
+					});
+				const localTime = timelineTime - clip.startTime;
+				const length =
+					buffer.duration / clampRetimeRate({ rate: clip.retime?.rate ?? 1 });
+				clipGain.gain.setValueAtTime(
+					gainAt(localTime),
+					Math.max(0, startTimestamp),
+				);
+				clipGain.gain.linearRampToValueAtTime(
+					gainAt(localTime + length),
+					Math.max(0, startTimestamp) + length,
+				);
 			}
 
 			this.queuedSources.add(node);
@@ -460,6 +561,7 @@ export class AudioManager {
 		clip: AudioClipSource;
 	}): boolean {
 		return (
+			!!clip.sound ||
 			this.hasCurveRetime({ clip }) ||
 			hasAnimatedVolume({ element: clip.timelineElement }) ||
 			shouldMaintainPitch({
@@ -490,7 +592,10 @@ export class AudioManager {
 		clipGain.gain.cancelScheduledValues(startTimestamp);
 		clipGain.gain.setValueAtTime(clip.volume, startTimestamp);
 
-		if (!hasAnimatedVolume({ element: clip.timelineElement })) {
+		if (
+			!hasAnimatedVolume({ element: clip.timelineElement }) &&
+			!hasFade({ element: clip.timelineElement })
+		) {
 			return;
 		}
 
@@ -530,6 +635,9 @@ export class AudioManager {
 			trimStart: clip.trimStart,
 			trimEnd: clip.trimEnd,
 			retime: clip.retime ?? null,
+			sound: clip.sound
+				? readClipSound({ params: clip.timelineElement.params })
+				: null,
 		});
 	}
 
@@ -550,15 +658,16 @@ export class AudioManager {
 				return null;
 			}
 
-			const decodedBuffer = await this.getDecodedBuffer({ clip });
-			if (!decodedBuffer) {
+			const sourceBuffer =
+				clip.sound?.buffer ?? (await this.getDecodedBuffer({ clip }));
+			if (!sourceBuffer) {
 				return null;
 			}
 
 			return await renderRetimedBuffer({
 				audioContext,
-				sourceBuffer: decodedBuffer,
-				trimStart: clip.trimStart,
+				sourceBuffer,
+				trimStart: clip.trimStart - (clip.sound?.start ?? 0),
 				clipDuration: clip.duration,
 				retime: clip.retime,
 				maintainPitch: clip.retime?.maintainPitch === true,

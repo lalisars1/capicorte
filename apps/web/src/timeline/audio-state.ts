@@ -38,6 +38,49 @@ export function isElementMuted({
 	return element.params.muted === true;
 }
 
+/** 0 to 1: how much of the sound there is at the start and at the end. */
+export function getFadeGain({
+	element,
+	localTime,
+}: {
+	element: AudioCapableElement;
+	localTime: number;
+}): number {
+	const fadeIn = readSeconds(element.params["fade.in"]);
+	const fadeOut = readSeconds(element.params["fade.out"]);
+	if (fadeIn + fadeOut === 0) return 1;
+	const duration = element.duration / TICKS_PER_SECOND;
+	// Both have to fit in a short clip
+	const fit = Math.min(1, duration / (fadeIn + fadeOut));
+	const start = fadeIn > 0 ? localTime / (fadeIn * fit) : 1;
+	const end = fadeOut > 0 ? (duration - localTime) / (fadeOut * fit) : 1;
+	return Math.max(0, Math.min(1, start, end));
+}
+
+function readSeconds(value: unknown): number {
+	return typeof value === "number" && value > 0 ? value : 0;
+}
+
+export function hasFade({ element }: { element: AudioCapableElement }): boolean {
+	return (
+		readSeconds(element.params["fade.in"]) > 0 ||
+		readSeconds(element.params["fade.out"]) > 0
+	);
+}
+
+/** A clip cut in two must not get silent in the middle. */
+export function withoutFade<TElement extends TimelineElement>({
+	element,
+	side,
+}: {
+	element: TElement;
+	side: "in" | "out";
+}): TElement {
+	const key = `fade.${side}`;
+	if (!("params" in element) || !element.params[key]) return element;
+	return { ...element, params: { ...element.params, [key]: 0 } };
+}
+
 export function hasAnimatedVolume({
 	element,
 }: {
@@ -71,7 +114,7 @@ export function resolveEffectiveAudioGain({
 		localTime: Math.round(localTime * TICKS_PER_SECOND),
 	});
 
-	return dBToLinear(resolvedDb);
+	return dBToLinear(resolvedDb) * getFadeGain({ element, localTime });
 }
 
 export function buildWaveformGainSamples({
