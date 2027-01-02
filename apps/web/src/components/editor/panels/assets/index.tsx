@@ -10,6 +10,7 @@ import { SoundsView } from "@/sounds/components/assets-view";
 import { SoundLibraryView } from "@/sounds/components/library-view";
 import { MediaToolDialogs } from "@/media/tools/components/media-tool-dialogs";
 import { IS_DESKTOP } from "@/site/desktop";
+import { RecordingView } from "@/recording/components/assets-view";
 import { StickersView } from "@/stickers/components/assets-view";
 import { TextView } from "@/text/components/assets-view";
 import { EffectsView } from "@/effects/components/assets-view";
@@ -24,6 +25,7 @@ export function AssetsPanel() {
 		youtube: <YoutubeView />,
 		// Online search needs a server, so the desktop app makes its own sounds
 		sounds: IS_DESKTOP ? <SoundLibraryView /> : <SoundsView />,
+		recording: <RecordingView />,
 		text: <TextView />,
 		stickers: <StickersView />,
 		effects: <EffectsView />,

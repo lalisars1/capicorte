@@ -52,7 +52,7 @@ import {
 	MediaToolMenuItems,
 	SelectedAssetTools,
 } from "@/media/tools/components/media-tool-dialogs";
-import { useMediaToolStore } from "@/media/tools/store";
+import { IS_DESKTOP } from "@/site/desktop";
 import { Mic } from "lucide-react";
 import {
 	CloudUploadIcon,
@@ -537,27 +537,29 @@ function MediaActions({
 	onSort: ({ key }: { key: MediaSortKey }) => void;
 	onImport: () => void;
 }) {
-	const openTool = useMediaToolStore((state) => state.openTool);
+	const setActiveTab = useAssetsPanelStore((state) => state.setActiveTab);
 
 	return (
 		<div className="flex gap-1.5">
 			<TooltipProvider>
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<Button
-							size="icon"
-							variant="ghost"
-							aria-label="Gravar áudio"
-							onClick={() => openTool({ kind: "record" })}
-							disabled={isProcessing}
-						>
-							<Mic />
-						</Button>
-					</TooltipTrigger>
-					<TooltipContent>
-						<p>Gravar áudio</p>
-					</TooltipContent>
-				</Tooltip>
+				{IS_DESKTOP && (
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								size="icon"
+								variant="ghost"
+								aria-label="Gravar áudio"
+								onClick={() => setActiveTab("recording")}
+								disabled={isProcessing}
+							>
+								<Mic />
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>
+							<p>Gravar áudio</p>
+						</TooltipContent>
+					</Tooltip>
+				)}
 				<Tooltip>
 					<TooltipTrigger asChild>
 						<Button

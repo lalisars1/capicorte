@@ -10,16 +10,24 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/utils/ui";
 import {
 	TAB_KEYS,
+	type Tab,
 	tabs,
 	useAssetsPanelStore,
 } from "@/components/editor/panels/assets/assets-panel-store";
+import { useRecordingStore } from "@/recording/store";
 import { IS_DESKTOP } from "@/site/desktop";
 
-// Downloads run on the computer, which a website cannot do
-const VISIBLE_TABS = TAB_KEYS.filter((tab) => IS_DESKTOP || tab !== "youtube");
+// These run on the computer, which a website cannot do
+const DESKTOP_TABS: Tab[] = ["youtube", "recording"];
+const VISIBLE_TABS = TAB_KEYS.filter(
+	(tab) => IS_DESKTOP || !DESKTOP_TABS.includes(tab),
+);
 
 export function TabBar() {
 	const { activeTab, setActiveTab } = useAssetsPanelStore();
+	const isRecording = useRecordingStore(
+		(state) => state.status === "recording",
+	);
 	const [showTopFade, setShowTopFade] = useState(false);
 	const [showBottomFade, setShowBottomFade] = useState(false);
 	const scrollRef = useRef<HTMLDivElement>(null);
@@ -66,12 +74,15 @@ export function TabBar() {
 									aria-label={tab.label}
 									className={cn(
 										"shrink-0",
-										"h-8 w-8",
+										"relative h-8 w-8",
 										activeTab !== tabKey && "text-muted-foreground",
 									)}
 									onClick={() => setActiveTab(tabKey)}
 								>
 									<tab.icon />
+									{tabKey === "recording" && isRecording && (
+										<span className="bg-destructive absolute top-1 right-1 size-2 animate-pulse rounded-full" />
+									)}
 								</Button>
 							</TooltipTrigger>
 							<TooltipContent

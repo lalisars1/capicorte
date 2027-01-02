@@ -20,7 +20,6 @@ import {
 } from "../store";
 import { CropDialogContent } from "./crop-dialog";
 import { EnhanceDialogContent } from "./enhance-dialog";
-import { RecordDialogContent } from "./record-dialog";
 
 export function MediaToolDialogs() {
 	const { tool, closeTool } = useMediaToolStore();
@@ -37,7 +36,6 @@ export function MediaToolDialogs() {
 			{tool?.kind === "enhance" && (
 				<EnhanceDialogContent asset={tool.asset} onClose={closeTool} />
 			)}
-			{tool?.kind === "record" && <RecordDialogContent onClose={closeTool} />}
 		</Dialog>
 	);
 }

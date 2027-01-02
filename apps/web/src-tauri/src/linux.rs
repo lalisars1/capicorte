@@ -19,9 +19,7 @@ pub fn configure<'a, R: Runtime, M: tauri::Manager<R>>(
     builder: WebviewWindowBuilder<'a, R, M>,
 ) -> WebviewWindowBuilder<'a, R, M> {
     builder
-        // The page only asks for the microphone, after a click on record
         .on_permission_request(|_, kind| match kind {
-            PermissionKind::Microphone => PermissionResponse::Allow,
             // Keeps the mouse in place while a number is dragged
             PermissionKind::PointerLock => PermissionResponse::Allow,
             _ => PermissionResponse::Default,

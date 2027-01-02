@@ -16,23 +16,10 @@ import { Progress } from "@/components/ui/progress";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { useEditor } from "@/editor/use-editor";
+import { useObjectUrl } from "@/hooks/use-object-url";
 import type { MediaAsset } from "@/media/types";
 import { enhanceMediaFile } from "../audio-files";
 import { addFileToProject } from "../store";
-
-function useObjectUrl({ file }: { file: File | null }): string | undefined {
-	const [url, setUrl] = useState<string>();
-	useEffect(() => {
-		if (!file) {
-			setUrl(undefined);
-			return;
-		}
-		const objectUrl = URL.createObjectURL(file);
-		setUrl(objectUrl);
-		return () => URL.revokeObjectURL(objectUrl);
-	}, [file]);
-	return url;
-}
 
 function AmountSlider({
 	label,

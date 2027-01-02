@@ -25,7 +25,7 @@ echo "Ele aparece no menu de aplicativos."
 
 if command -v pacman > /dev/null; then
 	missing=$(pacman -T webkit2gtk-4.1 gst-plugins-base gst-plugins-good \
-		gst-plugins-bad gst-plugins-ugly gst-libav xdg-utils || true)
+		gst-plugins-bad gst-plugins-ugly gst-libav xdg-utils libpulse || true)
 	if [ -n "$missing" ]; then
 		echo
 		echo "Faltam componentes do sistema. Instale com:"

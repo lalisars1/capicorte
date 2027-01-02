@@ -6,6 +6,7 @@ mod job;
 #[cfg(target_os = "linux")]
 mod linux;
 mod mcp;
+mod recording;
 mod updater;
 mod youtube;
 
@@ -29,6 +30,7 @@ fn main() {
         .manage(youtube::Downloads::default())
         .manage(exports::Exports::default())
         .manage(mcp::Mcp::default())
+        .manage(recording::Recorder::default())
         .invoke_handler(tauri::generate_handler![
             updater::check_update,
             updater::install_update,
@@ -46,6 +48,11 @@ fn main() {
             mcp::mcp_forget_folder,
             mcp::mcp_files,
             mcp::mcp_read,
+            recording::recording_devices,
+            recording::recording_start,
+            recording::recording_stop,
+            recording::recording_read,
+            recording::recording_discard,
             youtube::youtube_ready,
             youtube::youtube_install,
             youtube::youtube_info,
@@ -80,6 +87,7 @@ fn main() {
         .run(|app, event| {
             if let RunEvent::Exit = event {
                 mcp::stop(app);
+                recording::discard(app);
             }
         });
 }

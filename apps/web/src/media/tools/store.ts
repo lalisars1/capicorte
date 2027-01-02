@@ -12,8 +12,7 @@ import { autoCropImage } from "./crop-image";
 
 export type MediaTool =
 	| { kind: "crop"; asset: MediaAsset; clip?: ElementRef }
-	| { kind: "enhance"; asset: MediaAsset }
-	| { kind: "record" };
+	| { kind: "enhance"; asset: MediaAsset };
 
 export const useMediaToolStore = create<{
 	tool: MediaTool | null;

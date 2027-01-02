@@ -270,17 +270,3 @@ export async function enhanceMediaFile({
 		{ type: "audio/wav" },
 	);
 }
-
-/** Browser recordings have no duration, so they are stored as WAV instead. */
-export async function recordingToWavFile({
-	recording,
-	name,
-}: {
-	recording: Blob;
-	name: string;
-}): Promise<File> {
-	const buffer = await decodeAudio({ file: recording });
-	return new File([encodeWav({ buffer })], `${name}.wav`, {
-		type: "audio/wav",
-	});
-}

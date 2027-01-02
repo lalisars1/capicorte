@@ -8,6 +8,7 @@ import {
 	Happy01Icon,
 	HeadphonesIcon,
 	MagicWand05Icon,
+	Mic01Icon,
 	TextIcon,
 	Settings01Icon,
 	SlidersHorizontalIcon,
@@ -20,6 +21,7 @@ export const TAB_KEYS = [
 	"media",
 	"youtube",
 	"sounds",
+	"recording",
 	"text",
 	"stickers",
 	"effects",
@@ -49,6 +51,10 @@ export const tabs = {
 	sounds: {
 		icon: createHugeiconsIcon({ icon: HeadphonesIcon }),
 		label: "Sons",
+	},
+	recording: {
+		icon: createHugeiconsIcon({ icon: Mic01Icon }),
+		label: "Gravar áudio",
 	},
 	text: {
 		icon: createHugeiconsIcon({ icon: TextIcon }),

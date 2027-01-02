@@ -4,8 +4,6 @@ name: Linux
 # Releases are signed and published from the computer that has the key.
 on:
   workflow_dispatch:
-  push:
-    branches: ["linux"]
 
 permissions:
   contents: read

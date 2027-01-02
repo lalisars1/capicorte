@@ -63,15 +63,20 @@ fn failed(error: impl std::fmt::Display) -> String {
 #[derive(Default)]
 pub struct Downloads(Mutex<Option<Job>>);
 
-fn folder(app: &AppHandle) -> Result<PathBuf> {
+/// A folder for the files that the app works with.
+pub fn data_folder(app: &AppHandle, name: &str) -> Result<PathBuf> {
     // Kept next to the browser profile, also when that one is moved
     let base = match std::env::var_os("WEBVIEW2_USER_DATA_FOLDER") {
         Some(path) => PathBuf::from(path),
         None => app.path().app_local_data_dir().map_err(failed)?,
     };
-    let folder = base.join("youtube");
+    let folder = base.join(name);
     fs::create_dir_all(&folder).map_err(failed)?;
     Ok(folder)
+}
+
+fn folder(app: &AppHandle) -> Result<PathBuf> {
+    data_folder(app, "youtube")
 }
 
 fn work_folder(app: &AppHandle) -> Result<PathBuf> {
