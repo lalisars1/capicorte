@@ -92,7 +92,7 @@ export function PropertiesPanel() {
 					))}
 				</div>
 			</TooltipProvider>
-			<ScrollArea className="flex-1 scrollbar-hidden">
+			<ScrollArea className="min-w-0 flex-1">
 				{activeTab.content({ trackId: track.id })}
 			</ScrollArea>
 		</div>

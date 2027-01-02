@@ -1,3 +1,4 @@
+import { repairFrameRate } from "@/fps/utils";
 import type { TProject, TProjectMetadata } from "@/project/types";
 import { getProjectDurationFromScenes } from "@/timeline/scenes";
 import type { MediaAsset } from "@/media/types";
@@ -216,7 +217,12 @@ class StorageService {
 			},
 			scenes,
 			currentSceneId: serializedProject.currentSceneId || "",
-			settings: serializedProject.settings,
+			settings: {
+				...serializedProject.settings,
+				...(serializedProject.settings?.fps && {
+					fps: repairFrameRate(serializedProject.settings.fps),
+				}),
+			},
 			version: serializedProject.version,
 			timelineViewState: serializedProject.timelineViewState,
 		};

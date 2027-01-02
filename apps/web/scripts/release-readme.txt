@@ -28,7 +28,9 @@ O QUE TEM NESTA VERSÃO
 - Extração do áudio de vídeos, ou troca do vídeo só pelo som.
 - Gravação pelo microfone.
 - Melhoria de áudio: remover ruído, destacar a voz e corrigir volume baixo.
-- Adesivos: desenhos, emojis, bandeiras e formas.
+- Adesivos: desenhos, emojis, bandeiras, formas e imagens do Emoji.gg.
+- Fontes instaladas no computador e do Google Fonts.
+- Controle por IA, desligado por padrão: o Claude e outros programas com MCP podem editar os projetos.
 - Aviso de versão nova, com atualização por um clique.
 
 BOM SABER
@@ -39,9 +41,14 @@ BOM SABER
   Apagar essa pasta apaga os projetos.
 - Seus vídeos e áudios não são enviados para a internet. O app usa a internet
   para baixar fontes, para ver no GitHub se há versão nova, nas legendas
-  automáticas, para baixar o modelo de transcrição, e na aba do YouTube.
+  automáticas, para baixar o modelo de transcrição, e nas abas do YouTube e
+  do Emoji.gg.
+- O controle por IA vem desligado. Se você ligar, os textos e as imagens que a
+  IA pedir vão para o serviço de IA que você conectou.
+- As imagens do Emoji.gg são enviadas por usuários. Veja a licença de cada uma;
+  personagens e marcas podem ter outro dono.
 - A aba do YouTube baixa dois programas gratuitos (yt-dlp e QuickJS-ng) das
-  páginas oficiais no GitHub, só quando você clica em "Baixar ferramentas".
+  páginas oficiais no GitHub, na primeira vez que você busca um vídeo.
   Se os downloads pararem de funcionar, clique em "Atualizar ferramentas".
 - Baixe só vídeos seus, de licença livre ou que você tenha permissão para usar.
 - Projetos criados em versões antigas do OpenCut podem não abrir.

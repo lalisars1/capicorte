@@ -1,5 +1,5 @@
 import type { FontAtlas } from "@/fonts/types";
-import { SYSTEM_FONTS } from "@/fonts/system-fonts";
+import { isLocalFont, readInstalledFonts } from "@/fonts/installed-fonts";
 
 const GOOGLE_FONTS_CSS = "https://fonts.googleapis.com/css2";
 const FONT_ATLAS_PATH = "/fonts/font-atlas.json";
@@ -83,6 +83,8 @@ export async function loadFonts({
 }: {
 	families: string[];
 }): Promise<void> {
-	const googleFonts = families.filter((family) => !SYSTEM_FONTS.has(family));
+	if (families.every((family) => isLocalFont({ family }))) return;
+	await readInstalledFonts();
+	const googleFonts = families.filter((family) => !isLocalFont({ family }));
 	await Promise.all(googleFonts.map((family) => loadFullFont({ family })));
 }

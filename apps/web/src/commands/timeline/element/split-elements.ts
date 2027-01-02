@@ -20,6 +20,7 @@ import {
 export class SplitElementsCommand extends Command {
 	private savedState: SceneTracks | null = null;
 	private rightSideElements: { trackId: string; elementId: string }[] = [];
+	private readonly rightSideIds = new Map<string, string>();
 	private readonly elements: { trackId: string; elementId: string }[];
 	private readonly splitTime: MediaTime;
 	private readonly retainSide: "both" | "left" | "right";
@@ -41,6 +42,13 @@ export class SplitElementsCommand extends Command {
 
 	getRightSideElements(): { trackId: string; elementId: string }[] {
 		return this.rightSideElements;
+	}
+
+	/** Stays the same on redo, for the edits that came after this one. */
+	private getRightSideId({ elementId }: { elementId: string }): string {
+		const id = this.rightSideIds.get(elementId) ?? generateUUID();
+		this.rightSideIds.set(elementId, id);
+		return id;
 	}
 
 	execute(): CommandResult | undefined {
@@ -141,7 +149,7 @@ export class SplitElementsCommand extends Command {
 						},
 					];
 				} else if (this.retainSide === "right") {
-					const newId = generateUUID();
+					const newId = this.getRightSideId({ elementId: element.id });
 					this.rightSideElements.push({
 						trackId: track.id,
 						elementId: newId,
@@ -159,7 +167,9 @@ export class SplitElementsCommand extends Command {
 						},
 					];
 				} else {
-					const secondElementId = generateUUID();
+					const secondElementId = this.getRightSideId({
+						elementId: element.id,
+					});
 					this.rightSideElements.push({
 						trackId: track.id,
 						elementId: secondElementId,

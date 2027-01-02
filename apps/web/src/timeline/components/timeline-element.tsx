@@ -76,6 +76,7 @@ import {
 	Exchange01Icon,
 	KeyframeIcon,
 	MagicWand05Icon,
+	TextIcon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { uppercase } from "@/utils/string";
@@ -582,18 +583,18 @@ function ElementInner({
 			}}
 		>
 			<div
-				className="absolute inset-0 rounded-sm"
+				className="absolute inset-0 rounded-md"
 				style={
 					isSelected
 						? {
-								boxShadow: `0 0 0 ${ELEMENT_RING_WIDTH_PX}px var(--primary)`,
+								boxShadow: `0 0 0 ${ELEMENT_RING_WIDTH_PX}px var(--foreground)`,
 							}
 						: undefined
 				}
 			>
 				<div
 					className={cn(
-						"absolute inset-0 overflow-hidden rounded-sm",
+						"absolute inset-0 overflow-hidden rounded-md transition-[filter] hover:brightness-110",
 						isExpanded && "bg-background",
 					)}
 				>
@@ -622,6 +623,7 @@ function ElementInner({
 						</div>
 						{expandedContent}
 					</button>
+					<div className="pointer-events-none absolute inset-0 rounded-md shadow-[inset_0_1px_0_rgb(255_255_255/0.22),inset_0_0_0_1px_rgb(255_255_255/0.08)]" />
 				</div>
 			</div>
 
@@ -666,13 +668,20 @@ function ResizeHandle({
 		<button
 			type="button"
 			className={cn(
-				"absolute top-0 bottom-0 w-2",
+				"absolute top-0 bottom-0 flex w-2 items-center",
 				isLeft ? "-left-1 cursor-w-resize" : "-right-1 cursor-e-resize",
 			)}
 			onMouseDown={(event) => onResizeStart({ event, element, track, side })}
 			onClick={(event) => event.stopPropagation()}
 			aria-label={`Alça de ajuste ${isLeft ? "esquerda" : "direita"}`}
-		></button>
+		>
+			<span
+				className={cn(
+					"pointer-events-none absolute h-3.5 max-h-1/2 w-[3px] rounded-full bg-white shadow-sm",
+					isLeft ? "left-1.5" : "right-1.5",
+				)}
+			/>
+		</button>
 	);
 }
 
@@ -929,8 +938,12 @@ function TextElementContent({
 	element: Extract<TimelineElementType, { type: "text" }>;
 }) {
 	return (
-		<div className="flex size-full items-center justify-start pl-2">
-			<span className="truncate text-xs text-white">
+		<div className="flex size-full items-center justify-start gap-1.5 pl-2.5">
+			<HugeiconsIcon
+				icon={TextIcon}
+				className="size-3.5 shrink-0 text-white/75"
+			/>
+			<span className="truncate text-xs font-medium text-white">
 				{typeof element.params.content === "string" ? element.params.content : ""}
 			</span>
 		</div>
@@ -943,12 +956,14 @@ function EffectElementContent({
 	element: Extract<TimelineElementType, { type: "effect" }>;
 }) {
 	return (
-		<div className="flex size-full items-center justify-start gap-1 pl-2">
+		<div className="flex size-full items-center justify-start gap-1.5 pl-2.5">
 			<HugeiconsIcon
 				icon={MagicWand05Icon}
-				className="size-4 shrink-0 text-white"
+				className="size-3.5 shrink-0 text-white/75"
 			/>
-			<span className="truncate text-xs text-white">{element.name}</span>
+			<span className="truncate text-xs font-medium text-white">
+				{element.name}
+			</span>
 		</div>
 	);
 }
@@ -959,7 +974,7 @@ function StickerElementContent({
 	element: Extract<TimelineElementType, { type: "sticker" }>;
 }) {
 	return (
-		<div className="flex size-full items-center gap-2 pl-2">
+		<div className="flex size-full items-center gap-1.5 pl-2.5">
 			<Image
 				src={resolveStickerId({
 					stickerId: element.stickerId,
@@ -971,7 +986,9 @@ function StickerElementContent({
 				height={20}
 				unoptimized
 			/>
-			<span className="truncate text-xs text-white">{element.name}</span>
+			<span className="truncate text-xs font-medium text-white">
+				{element.name}
+			</span>
 		</div>
 	);
 }
@@ -982,7 +999,7 @@ function GraphicElementContent({
 	element: Extract<TimelineElementType, { type: "graphic" }>;
 }) {
 	return (
-		<div className="flex size-full items-center gap-2 pl-2">
+		<div className="flex size-full items-center gap-1.5 pl-2.5">
 			<Image
 				src={buildGraphicPreviewUrl({
 					definitionId: element.definitionId,
@@ -995,7 +1012,9 @@ function GraphicElementContent({
 				height={20}
 				unoptimized
 			/>
-			<span className="truncate text-xs text-white">{element.name}</span>
+			<span className="truncate text-xs font-medium text-white">
+				{element.name}
+			</span>
 		</div>
 	);
 }
@@ -1064,7 +1083,7 @@ function AudioElementContent({
 	return (
 		<div className="group/audio relative size-full">
 			<div className="flex size-full items-center pl-2">
-				<span className="text-foreground/80 truncate text-xs">
+				<span className="truncate text-xs font-medium text-white">
 					{element.name}
 				</span>
 			</div>
@@ -1216,7 +1235,7 @@ function TiledMediaContent({
 		return (
 			<>
 				<span
-					className="text-foreground/80 truncate self-start px-1.5 text-xs"
+					className="truncate self-start px-2.5 text-xs font-medium text-white"
 					style={{ lineHeight: `${pictureHeight}px` }}
 				>
 					{element.name}
@@ -1273,12 +1292,12 @@ function MediaElementHeader({
 		<div
 			className={cn(
 				"absolute top-0 left-0 flex h-5 w-full bg-linear-to-b pt-1",
-				hasFade && "from-black/30 to-transparent",
+				hasFade && "from-black/55 to-transparent",
 			)}
 		>
 			{leading && <div className="pl-1">{leading}</div>}
 			{name && (
-				<span className="truncate px-1.5 text-[0.6rem] leading-tight text-white/75">
+				<span className="truncate px-2 text-[0.65rem] leading-tight font-medium text-white [text-shadow:0_1px_2px_rgb(0_0_0/0.8)]">
 					{name}
 				</span>
 			)}

@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { DraggableItem } from "@/components/editor/panels/assets/draggable-item";
 import { Button } from "@/components/ui/button";
+import { EmojiGgView } from "@/emoji-gg/components/emoji-gg-view";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -79,7 +80,7 @@ export function StickersView() {
 				variant="underline"
 				className="mt-2 flex min-h-0 flex-1 flex-col"
 			>
-				<TabsList aria-label="Categorias de adesivos">
+				<TabsList aria-label="Categorias de adesivos" className="flex-wrap">
 					{Object.entries(STICKER_CATEGORIES).map(([key, label]) => (
 						<TabsTrigger key={key} value={key}>
 							{label}
@@ -87,7 +88,11 @@ export function StickersView() {
 					))}
 				</TabsList>
 				<div className="min-h-0 flex-1 overflow-y-auto px-4 pt-4">
-					<StickersContentView />
+					{selectedCategory === "emoji-gg" ? (
+						<EmojiGgView query={searchQuery} />
+					) : (
+						<StickersContentView />
+					)}
 				</div>
 			</Tabs>
 		</div>

@@ -122,10 +122,13 @@ fn published_sha256(sums: &str) -> Option<&str> {
     })
 }
 
+fn has_tools(folder: &Path) -> bool {
+    folder.join(YTDLP).is_file() && folder.join(ENGINE).is_file()
+}
+
 #[tauri::command(async)]
 pub fn youtube_ready(app: AppHandle) -> Result<bool> {
-    let folder = folder(&app)?;
-    Ok(folder.join(YTDLP).is_file() && folder.join(ENGINE).is_file())
+    Ok(has_tools(&folder(&app)?))
 }
 
 /// Installs or updates the programs. Returns whether there was anything new.
@@ -392,6 +395,9 @@ fn choices(info: &Value) -> (Vec<Choice>, Option<Choice>) {
 pub fn youtube_info(app: AppHandle, link: String) -> Result<Video> {
     let id = video_id(&link).ok_or("link")?;
     let folder = folder(&app)?;
+    if !has_tools(&folder) {
+        return Err("tools".into());
+    }
     let mut child = command(&folder)
         .arg("--dump-single-json")
         .arg(format!("https://www.youtube.com/watch?v={id}"))

@@ -17,7 +17,8 @@ export function ThemeToggle({
 	iconClassName,
 	onToggle,
 }: ThemeToggleProps) {
-	const { theme, setTheme } = useTheme();
+	// Until the first click the theme is "system", which is not what is on screen
+	const { resolvedTheme, setTheme } = useTheme();
 
 	return (
 		<Button
@@ -25,7 +26,7 @@ export function ThemeToggle({
 			variant="ghost"
 			className={cn("size-8", className)}
 			onClick={(e) => {
-				setTheme(theme === "dark" ? "light" : "dark");
+				setTheme(resolvedTheme === "dark" ? "light" : "dark");
 				onToggle?.(e);
 			}}
 		>
@@ -33,7 +34,7 @@ export function ThemeToggle({
 				icon={Sun03Icon}
 				className={cn("!size-[1.1rem]", iconClassName)}
 			/>
-			<span className="sr-only">{theme === "dark" ? "Claro" : "Escuro"}</span>
+			<span className="sr-only">{resolvedTheme === "dark" ? "Claro" : "Escuro"}</span>
 		</Button>
 	);
 }

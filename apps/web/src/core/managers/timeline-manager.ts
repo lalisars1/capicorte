@@ -84,8 +84,8 @@ export class TimelineManager {
 		this.editor.command.execute({ command });
 	}
 
-	insertElement({ element, placement }: InsertElementParams): void {
-		const command = new InsertElementCommand({ element, placement });
+	insertElement(params: InsertElementParams): void {
+		const command = new InsertElementCommand(params);
 		this.editor.command.execute({ command });
 	}
 

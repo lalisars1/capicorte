@@ -1,0 +1,967 @@
+[
+	{
+		"name": "get_project",
+		"title": "Ver o projeto",
+		"description": "Mostra o projeto aberto: tamanho, duração, arquivos e cada faixa com seus clipes, textos, efeitos e transições. As faixas vêm de cima para baixo: a primeira fica na frente.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {},
+			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Ver o projeto",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"openWorldHint": false
+		}
+	},
+	{
+		"name": "see_frames",
+		"title": "Ver quadros do vídeo",
+		"description": "Mostra como o vídeo fica em até 6 momentos, com todos os textos, adesivos, efeitos e transições.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"times": {
+					"type": "array",
+					"items": {
+						"type": "number",
+						"minimum": 0
+					},
+					"minItems": 1,
+					"maxItems": 6,
+					"description": "Momentos, em segundos"
+				},
+				"width": {
+					"type": "number",
+					"description": "Largura da imagem em pixels. O normal é 960",
+					"minimum": 160,
+					"maximum": 1920
+				}
+			},
+			"required": [
+				"times"
+			],
+			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Ver quadros do vídeo",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"openWorldHint": false
+		}
+	},
+	{
+		"name": "list_options",
+		"title": "Ver opções",
+		"description": "Lista as transições, os efeitos com seus ajustes e os valores que cada tipo de clipe aceita em update_clip.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {},
+			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Ver opções",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"openWorldHint": false
+		}
+	},
+	{
+		"name": "list_projects",
+		"title": "Ver projetos salvos",
+		"description": "Lista os projetos salvos no Capicorte.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {},
+			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Ver projetos salvos",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"openWorldHint": false
+		}
+	},
+	{
+		"name": "open_project",
+		"title": "Abrir projeto",
+		"description": "Salva o projeto atual e abre outro.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"project_id": {
+					"type": "string",
+					"description": "Id que vem em list_projects"
+				}
+			},
+			"required": [
+				"project_id"
+			],
+			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Abrir projeto",
+			"readOnlyHint": false,
+			"destructiveHint": false,
+			"openWorldHint": false
+		}
+	},
+	{
+		"name": "create_project",
+		"title": "Criar projeto",
+		"description": "Salva o projeto atual, cria um novo e o abre.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"name": {
+					"type": "string",
+					"description": "Nome do projeto"
+				},
+				"width": {
+					"type": "number",
+					"description": "Largura em pixels, por exemplo 1080 para vídeo vertical"
+				},
+				"height": {
+					"type": "number",
+					"description": "Altura em pixels, por exemplo 1920 para vídeo vertical"
+				}
+			},
+			"required": [
+				"name"
+			],
+			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Criar projeto",
+			"readOnlyHint": false,
+			"destructiveHint": false,
+			"openWorldHint": false
+		}
+	},
+	{
+		"name": "set_project",
+		"title": "Mudar o projeto",
+		"description": "Muda o tamanho, os quadros por segundo ou a cor de fundo do projeto aberto.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"width": {
+					"type": "number",
+					"description": "Largura em pixels"
+				},
+				"height": {
+					"type": "number",
+					"description": "Altura em pixels"
+				},
+				"fps": {
+					"type": "number",
+					"description": "Quadros por segundo",
+					"minimum": 1,
+					"maximum": 240
+				},
+				"background": {
+					"type": "string",
+					"description": "Cor de fundo, por exemplo #101010"
+				}
+			},
+			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Mudar o projeto",
+			"readOnlyHint": false,
+			"destructiveHint": false,
+			"openWorldHint": false
+		}
+	},
+	{
+		"name": "list_files",
+		"title": "Ver arquivos do computador",
+		"description": "Lista vídeos, fotos e áudios das pastas que a pessoa liberou em Configurações, dos mais novos para os mais antigos.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"folder": {
+					"type": "string",
+					"description": "Só desta pasta, que precisa estar dentro de uma liberada"
+				},
+				"search": {
+					"type": "string",
+					"description": "Parte do nome do arquivo"
+				}
+			},
+			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Ver arquivos do computador",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"openWorldHint": false
+		}
+	},
+	{
+		"name": "import_file",
+		"title": "Importar arquivo",
+		"description": "Coloca um vídeo, foto ou áudio do computador nos arquivos do projeto. Depois use add_clip para pôr na linha do tempo. O arquivo original não muda.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"path": {
+					"type": "string",
+					"description": "Caminho completo, que vem em list_files"
+				}
+			},
+			"required": [
+				"path"
+			],
+			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Importar arquivo",
+			"readOnlyHint": false,
+			"destructiveHint": false,
+			"openWorldHint": false
+		}
+	},
+	{
+		"name": "add_clip",
+		"title": "Pôr na linha do tempo",
+		"description": "Põe um arquivo do projeto na linha do tempo. Sem start, vídeos e fotos entram no fim da faixa principal e áudios no começo.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"media_id": {
+					"type": "string",
+					"description": "Id do arquivo, que vem em get_project ou import_file"
+				},
+				"start": {
+					"type": "number",
+					"description": "Onde começa na linha do tempo, em segundos",
+					"minimum": 0
+				},
+				"track_id": {
+					"type": "string",
+					"description": "Faixa onde pôr. Sem isso, usa a primeira com espaço livre ou cria uma"
+				},
+				"from": {
+					"type": "number",
+					"description": "Começa deste segundo do arquivo",
+					"minimum": 0
+				},
+				"duration": {
+					"type": "number",
+					"description": "Quantos segundos usar",
+					"exclusiveMinimum": 0
+				}
+			},
+			"required": [
+				"media_id"
+			],
+			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Pôr na linha do tempo",
+			"readOnlyHint": false,
+			"destructiveHint": false,
+			"openWorldHint": false
+		}
+	},
+	{
+		"name": "add_text",
+		"title": "Pôr texto",
+		"description": "Põe um texto na linha do tempo.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"text": {
+					"type": "string",
+					"description": "O texto. Use \\n para quebrar a linha"
+				},
+				"start": {
+					"type": "number",
+					"description": "Onde começa, em segundos",
+					"minimum": 0
+				},
+				"duration": {
+					"type": "number",
+					"description": "Quantos segundos fica. O normal é 5",
+					"exclusiveMinimum": 0
+				},
+				"x": {
+					"type": "number",
+					"description": "Distância do centro para a direita, em pixels"
+				},
+				"y": {
+					"type": "number",
+					"description": "Distância do centro para baixo, em pixels"
+				},
+				"values": {
+					"type": "object",
+					"description": "Outros valores do texto, por exemplo {\"fontSize\": 12, \"color\": \"#ffcc00\", \"fontWeight\": \"bold\", \"background.enabled\": true}. As chaves aceitas estão em list_options.",
+					"additionalProperties": {
+						"type": [
+							"number",
+							"string",
+							"boolean"
+						]
+					}
+				}
+			},
+			"required": [
+				"text",
+				"start"
+			],
+			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Pôr texto",
+			"readOnlyHint": false,
+			"destructiveHint": false,
+			"openWorldHint": false
+		}
+	},
+	{
+		"name": "search_stickers",
+		"title": "Procurar adesivos",
+		"description": "Procura adesivos, emojis, bandeiras e formas pelo nome, em português.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"query": {
+					"type": "string",
+					"description": "O que procurar, por exemplo \"coração\""
+				}
+			},
+			"required": [
+				"query"
+			],
+			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Procurar adesivos",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"openWorldHint": false
+		}
+	},
+	{
+		"name": "add_sticker",
+		"title": "Pôr adesivo",
+		"description": "Põe um adesivo, emoji ou forma na linha do tempo.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"sticker_id": {
+					"type": "string",
+					"description": "Id que vem em search_stickers"
+				},
+				"start": {
+					"type": "number",
+					"description": "Onde começa, em segundos",
+					"minimum": 0
+				},
+				"duration": {
+					"type": "number",
+					"description": "Quantos segundos fica. O normal é 5",
+					"exclusiveMinimum": 0
+				},
+				"x": {
+					"type": "number",
+					"description": "Distância do centro para a direita, em pixels"
+				},
+				"y": {
+					"type": "number",
+					"description": "Distância do centro para baixo, em pixels"
+				},
+				"scale": {
+					"type": "number",
+					"description": "Tamanho. 1 é o normal",
+					"exclusiveMinimum": 0
+				}
+			},
+			"required": [
+				"sticker_id",
+				"start"
+			],
+			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Pôr adesivo",
+			"readOnlyHint": false,
+			"destructiveHint": false,
+			"openWorldHint": false
+		}
+	},
+	{
+		"name": "update_clip",
+		"title": "Mudar clipe",
+		"description": "Muda valores de um clipe: volume, posição, tamanho, rotação, opacidade, ou o texto, a cor e a fonte de um texto.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"clip_id": {
+					"type": "string",
+					"description": "Id do clipe"
+				},
+				"values": {
+					"type": "object",
+					"description": "Valores a mudar, por exemplo {\"volume\": -6, \"opacity\": 0.5, \"transform.positionX\": 200}. As chaves aceitas estão em list_options.",
+					"additionalProperties": {
+						"type": [
+							"number",
+							"string",
+							"boolean"
+						]
+					}
+				}
+			},
+			"required": [
+				"clip_id",
+				"values"
+			],
+			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Mudar clipe",
+			"readOnlyHint": false,
+			"destructiveHint": false,
+			"openWorldHint": false
+		}
+	},
+	{
+		"name": "split_clip",
+		"title": "Cortar clipe",
+		"description": "Corta um clipe em dois neste momento. Para tirar um pedaço do meio, corte nas duas pontas e apague o clipe do meio com close_gap.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"clip_id": {
+					"type": "string",
+					"description": "Id do clipe"
+				},
+				"time": {
+					"type": "number",
+					"description": "Momento da linha do tempo, em segundos",
+					"minimum": 0
+				}
+			},
+			"required": [
+				"clip_id",
+				"time"
+			],
+			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Cortar clipe",
+			"readOnlyHint": false,
+			"destructiveHint": false,
+			"openWorldHint": false
+		}
+	},
+	{
+		"name": "trim_clip",
+		"title": "Ajustar começo e fim",
+		"description": "Muda onde o clipe começa ou termina na linha do tempo, sem mudar o momento de cada imagem. Também serve para um texto ou foto durar mais.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"clip_id": {
+					"type": "string",
+					"description": "Id do clipe"
+				},
+				"start": {
+					"type": "number",
+					"description": "Novo começo, em segundos",
+					"minimum": 0
+				},
+				"end": {
+					"type": "number",
+					"description": "Novo fim, em segundos",
+					"minimum": 0
+				}
+			},
+			"required": [
+				"clip_id"
+			],
+			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Ajustar começo e fim",
+			"readOnlyHint": false,
+			"destructiveHint": false,
+			"openWorldHint": false
+		}
+	},
+	{
+		"name": "move_clips",
+		"title": "Mover clipes",
+		"description": "Move um ou mais clipes de uma vez. Para trocar a ordem, mande a nova posição de todos no mesmo pedido.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"moves": {
+					"type": "array",
+					"minItems": 1,
+					"items": {
+						"type": "object",
+						"properties": {
+							"clip_id": {
+								"type": "string",
+								"description": "Id do clipe"
+							},
+							"start": {
+								"type": "number",
+								"description": "Novo começo, em segundos",
+								"minimum": 0
+							},
+							"track_id": {
+								"type": "string",
+								"description": "Faixa de destino, do mesmo tipo. Sem isso, fica na mesma"
+							}
+						},
+						"required": [
+							"clip_id",
+							"start"
+						],
+						"additionalProperties": false
+					}
+				}
+			},
+			"required": [
+				"moves"
+			],
+			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Mover clipes",
+			"readOnlyHint": false,
+			"destructiveHint": false,
+			"openWorldHint": false
+		}
+	},
+	{
+		"name": "delete_clips",
+		"title": "Tirar clipes",
+		"description": "Tira clipes da linha do tempo. Os arquivos continuam no projeto e no computador.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"clip_ids": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"minItems": 1,
+					"description": "Ids dos clipes"
+				},
+				"close_gap": {
+					"type": "boolean",
+					"description": "Puxa os clipes seguintes para fechar o espaço"
+				}
+			},
+			"required": [
+				"clip_ids"
+			],
+			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Tirar clipes",
+			"readOnlyHint": false,
+			"destructiveHint": false,
+			"openWorldHint": false
+		}
+	},
+	{
+		"name": "set_speed",
+		"title": "Mudar velocidade",
+		"description": "Muda a velocidade de um vídeo ou áudio. O clipe fica mais curto ou mais longo.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"clip_id": {
+					"type": "string",
+					"description": "Id do clipe"
+				},
+				"speed": {
+					"type": "number",
+					"description": "1 é o normal, 2 é o dobro, 0.5 é a metade",
+					"minimum": 0.01,
+					"maximum": 5
+				},
+				"keep_pitch": {
+					"type": "boolean",
+					"description": "Mantém o tom da voz"
+				}
+			},
+			"required": [
+				"clip_id",
+				"speed"
+			],
+			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Mudar velocidade",
+			"readOnlyHint": false,
+			"destructiveHint": false,
+			"openWorldHint": false
+		}
+	},
+	{
+		"name": "add_effect",
+		"title": "Pôr efeito",
+		"description": "Põe um efeito em um clipe, como chroma-key para tirar o fundo verde. Os tipos e ajustes estão em list_options.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"clip_id": {
+					"type": "string",
+					"description": "Id do clipe"
+				},
+				"effect": {
+					"type": "string",
+					"description": "Tipo do efeito"
+				},
+				"values": {
+					"type": "object",
+					"description": "Ajustes do efeito. Os que faltam ficam no normal",
+					"additionalProperties": {
+						"type": [
+							"number",
+							"string",
+							"boolean"
+						]
+					}
+				}
+			},
+			"required": [
+				"clip_id",
+				"effect"
+			],
+			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Pôr efeito",
+			"readOnlyHint": false,
+			"destructiveHint": false,
+			"openWorldHint": false
+		}
+	},
+	{
+		"name": "update_effect",
+		"title": "Ajustar efeito",
+		"description": "Muda os ajustes de um efeito que já está no clipe.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"clip_id": {
+					"type": "string",
+					"description": "Id do clipe"
+				},
+				"effect_id": {
+					"type": "string",
+					"description": "Id do efeito, que vem em get_project"
+				},
+				"values": {
+					"type": "object",
+					"description": "Ajustes a mudar",
+					"additionalProperties": {
+						"type": [
+							"number",
+							"string",
+							"boolean"
+						]
+					}
+				}
+			},
+			"required": [
+				"clip_id",
+				"effect_id",
+				"values"
+			],
+			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Ajustar efeito",
+			"readOnlyHint": false,
+			"destructiveHint": false,
+			"openWorldHint": false
+		}
+	},
+	{
+		"name": "remove_effect",
+		"title": "Tirar efeito",
+		"description": "Tira um efeito do clipe.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"clip_id": {
+					"type": "string",
+					"description": "Id do clipe"
+				},
+				"effect_id": {
+					"type": "string",
+					"description": "Id do efeito, que vem em get_project"
+				}
+			},
+			"required": [
+				"clip_id",
+				"effect_id"
+			],
+			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Tirar efeito",
+			"readOnlyHint": false,
+			"destructiveHint": false,
+			"openWorldHint": false
+		}
+	},
+	{
+		"name": "set_transition",
+		"title": "Pôr transição",
+		"description": "Põe, troca ou tira a transição entre um clipe e o anterior, que precisam estar encostados na mesma faixa.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"clip_id": {
+					"type": "string",
+					"description": "Id do clipe que entra, o segundo dos dois"
+				},
+				"transition": {
+					"type": "string",
+					"description": "Tipo que vem em list_options, ou \"none\" para tirar"
+				},
+				"duration": {
+					"type": "number",
+					"description": "Duração em segundos. O normal é 1",
+					"minimum": 0.1,
+					"maximum": 5
+				}
+			},
+			"required": [
+				"clip_id",
+				"transition"
+			],
+			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Pôr transição",
+			"readOnlyHint": false,
+			"destructiveHint": false,
+			"openWorldHint": false
+		}
+	},
+	{
+		"name": "follow_object",
+		"title": "Seguir objeto",
+		"description": "Faz um texto ou adesivo acompanhar algo que se mexe no vídeo. Veja o quadro com see_frames e marque a área do objeto nele. A posição atual do texto em relação ao objeto é mantida.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"clip_id": {
+					"type": "string",
+					"description": "Id do texto ou adesivo"
+				},
+				"time": {
+					"type": "number",
+					"description": "Momento do quadro em que a área foi marcada, dentro do texto ou adesivo",
+					"minimum": 0
+				},
+				"area": {
+					"type": "object",
+					"properties": {
+						"x": {
+							"type": "number",
+							"description": "Canto esquerdo"
+						},
+						"y": {
+							"type": "number",
+							"description": "Canto de cima"
+						},
+						"width": {
+							"type": "number",
+							"description": "Largura"
+						},
+						"height": {
+							"type": "number",
+							"description": "Altura"
+						}
+					},
+					"required": [
+						"x",
+						"y",
+						"width",
+						"height"
+					],
+					"additionalProperties": false,
+					"description": "Área do objeto como parte da imagem, de 0 a 1. Por exemplo, metade da largura é 0.5"
+				},
+				"follow_size": {
+					"type": "boolean",
+					"description": "Também cresce e diminui com o objeto"
+				},
+				"smoothness": {
+					"type": "number",
+					"description": "Suavidade do movimento. O normal é 40",
+					"minimum": 0,
+					"maximum": 100
+				}
+			},
+			"required": [
+				"clip_id",
+				"time",
+				"area"
+			],
+			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Seguir objeto",
+			"readOnlyHint": false,
+			"destructiveHint": false,
+			"openWorldHint": false
+		}
+	},
+	{
+		"name": "stop_following",
+		"title": "Parar de seguir",
+		"description": "Tira o movimento de um texto ou adesivo, que fica parado onde estava neste momento.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"clip_id": {
+					"type": "string",
+					"description": "Id do texto ou adesivo"
+				},
+				"time": {
+					"type": "number",
+					"description": "Momento da posição a manter, em segundos",
+					"minimum": 0
+				}
+			},
+			"required": [
+				"clip_id"
+			],
+			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Parar de seguir",
+			"readOnlyHint": false,
+			"destructiveHint": false,
+			"openWorldHint": false
+		}
+	},
+	{
+		"name": "undo",
+		"title": "Desfazer",
+		"description": "Desfaz as últimas edições, também as que a pessoa fez.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"steps": {
+					"type": "integer",
+					"description": "Quantas. O normal é 1",
+					"minimum": 1,
+					"maximum": 50
+				}
+			},
+			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Desfazer",
+			"readOnlyHint": false,
+			"destructiveHint": false,
+			"openWorldHint": false
+		}
+	},
+	{
+		"name": "redo",
+		"title": "Refazer",
+		"description": "Refaz as últimas edições desfeitas.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"steps": {
+					"type": "integer",
+					"description": "Quantas. O normal é 1",
+					"minimum": 1,
+					"maximum": 50
+				}
+			},
+			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Refazer",
+			"readOnlyHint": false,
+			"destructiveHint": false,
+			"openWorldHint": false
+		}
+	},
+	{
+		"name": "export_video",
+		"title": "Exportar vídeo",
+		"description": "Cria o arquivo do vídeo na pasta Vídeos\\Capicorte. Nunca substitui um arquivo que já existe. Se demorar, responde antes do fim: acompanhe com export_status.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"format": {
+					"type": "string",
+					"description": "O normal é mp4",
+					"enum": [
+						"mp4",
+						"webm"
+					]
+				},
+				"quality": {
+					"type": "string",
+					"description": "O normal é high",
+					"enum": [
+						"low",
+						"medium",
+						"high",
+						"very_high"
+					]
+				}
+			},
+			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Exportar vídeo",
+			"readOnlyHint": false,
+			"destructiveHint": false,
+			"openWorldHint": false,
+			"idempotentHint": false
+		}
+	},
+	{
+		"name": "export_status",
+		"title": "Ver exportação",
+		"description": "Diz se a exportação terminou, esperando um pouco se ainda estiver em andamento.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {},
+			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Ver exportação",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"openWorldHint": false
+		}
+	},
+	{
+		"name": "cancel_export",
+		"title": "Cancelar exportação",
+		"description": "Para a exportação em andamento.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {},
+			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Cancelar exportação",
+			"readOnlyHint": false,
+			"destructiveHint": false,
+			"openWorldHint": false
+		}
+	}
+]

@@ -6,7 +6,12 @@ import { generateUUID } from "@/utils/id";
 import { storageService } from "@/services/storage/service";
 import type { FrameRate } from "opencut-wasm";
 import { hasMediaId } from "@/timeline/element-utils";
-import { frameRatesEqual, getHighestImportedVideoFps } from "@/fps/utils";
+import {
+	floatToFrameRate,
+	frameRatesEqual,
+	frameRateToFloat,
+	getHighestImportedVideoFps,
+} from "@/fps/utils";
 import { UpdateProjectSettingsCommand } from "@/commands/project";
 
 export class AddMediaAssetCommand extends Command {
@@ -140,7 +145,8 @@ export class AddMediaAssetCommand extends Command {
 		const appliedFpsFloat = this.appliedProjectFps.numerator / this.appliedProjectFps.denominator;
 		if (
 			highestRemainingVideoFps !== null &&
-			highestRemainingVideoFps >= appliedFpsFloat
+			frameRateToFloat(floatToFrameRate(highestRemainingVideoFps)) >=
+				appliedFpsFloat
 		) {
 			return;
 		}

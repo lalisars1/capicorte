@@ -309,6 +309,8 @@ export class ProjectManager {
 
 	closeProject(): void {
 		this.active = null;
+		// Undoing these in the next project would put this one's clips there
+		this.editor.command.clear();
 		this.notify();
 
 		this.editor.media.clearAllAssets();

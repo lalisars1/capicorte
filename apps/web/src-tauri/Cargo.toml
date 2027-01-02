@@ -1,6 +1,6 @@
 [package]
 name = "capicorte"
-version = "0.6.0"
+version = "0.7.0"
 edition = "2021"
 description = "Capicorte video editor"
 license = "MIT"
@@ -9,6 +9,7 @@ license = "MIT"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+getrandom = "0.3"
 minisign-verify = "0.2"
 semver = { version = "1", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
@@ -22,6 +23,8 @@ libc = "0.2"
 webkit2gtk = "3"
 
 [target.'cfg(windows)'.dependencies]
+# The version that tauri already uses
+windows = { version = "0.62", features = ["Win32_Graphics_DirectWrite"] }
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
     "Win32_Security",

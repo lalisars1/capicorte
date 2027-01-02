@@ -5,7 +5,13 @@
 //! version, so that neither can be swapped without the private key. Each system
 //! has its own signature, whose comment also tells them apart.
 
-use std::{fs, path::PathBuf, process::Command, thread, time::Duration};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+    thread,
+    time::Duration,
+};
 
 use minisign_verify::{PublicKey, Signature};
 use semver::Version;
@@ -80,10 +86,18 @@ fn verify(exe: &[u8], manifest: &Manifest) -> Result<(), String> {
     Ok(())
 }
 
-fn exe_paths() -> Result<(PathBuf, PathBuf, PathBuf), String> {
-    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    let (new, old) = (exe.with_extension("new"), exe.with_extension("old"));
-    Ok((exe, new, old))
+/// Where the replaced versions wait to be deleted. There are several because an
+/// AI's program may still be running one, as its bridge to the app.
+fn old_paths(exe: &Path) -> Vec<PathBuf> {
+    ["old", "old2", "old3", "old4", "old5", "old6", "old7", "old8"]
+        .map(|extension| exe.with_extension(extension))
+        .into()
+}
+
+fn free_old_path(exe: &Path) -> Option<PathBuf> {
+    old_paths(exe)
+        .into_iter()
+        .find(|old| !old.exists() || fs::remove_file(old).is_ok())
 }
 
 /// Returns the version on offer, if it is newer than this one.
@@ -114,14 +128,15 @@ pub fn install_update(app: AppHandle) -> Result<(), String> {
     verify(&bytes, &manifest)?;
 
     // A running program can be renamed, but not overwritten
-    let (exe, new, old) = exe_paths()?;
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let new = exe.with_extension("new");
     fs::write(&new, &bytes).map_err(|e| e.to_string())?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
         fs::set_permissions(&new, fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())?;
     }
-    let _ = fs::remove_file(&old);
+    let old = free_old_path(&exe).ok_or("the previous versions are still open")?;
     fs::rename(&exe, &old).map_err(|e| e.to_string())?;
     let started = fs::rename(&new, &exe).and_then(|()| Command::new(&exe).spawn());
     if let Err(error) = started {
@@ -133,15 +148,43 @@ pub fn install_update(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// Deletes the previous version, once it has closed.
-pub fn remove_previous_version() {
+/// Deletes the previous versions, once they have closed.
+pub fn remove_previous_versions() {
     thread::spawn(|| {
-        let Ok((_, _, old)) = exe_paths() else { return };
+        let Ok(exe) = std::env::current_exe() else {
+            return;
+        };
+        let mut left = old_paths(&exe);
         for _ in 0..20 {
-            if !old.exists() || fs::remove_file(&old).is_ok() {
+            left.retain(|old| old.exists() && fs::remove_file(old).is_err());
+            if left.is_empty() {
                 return;
             }
             thread::sleep(Duration::from_millis(500));
         }
     });
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+    use std::os::windows::fs::OpenOptionsExt;
+
+    #[test]
+    fn skips_versions_that_are_still_open() {
+        let folder = std::env::temp_dir().join(format!("capicorte-old-{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        let exe = folder.join("Capicorte.exe");
+        assert_eq!(free_old_path(&exe), Some(exe.with_extension("old")));
+        fs::write(exe.with_extension("old"), "x").unwrap();
+        let open = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(exe.with_extension("old"))
+            .unwrap();
+        assert_eq!(free_old_path(&exe), Some(exe.with_extension("old2")));
+        drop(open);
+        assert_eq!(free_old_path(&exe), Some(exe.with_extension("old")));
+        fs::remove_dir_all(folder).unwrap();
+    }
 }

@@ -10,7 +10,12 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { loadFullFont } from "@/fonts/google-fonts";
-import { SYSTEM_FONTS } from "@/fonts/system-fonts";
+import {
+	findInstalledFont,
+	getInstalledFonts,
+	isLocalFont,
+	readInstalledFonts,
+} from "@/fonts/installed-fonts";
 import type { FontAtlas, FontAtlasEntry } from "@/fonts/types";
 import { useFontAtlas } from "@/fonts/use-font-atlas";
 import { cn } from "@/utils/ui";
@@ -19,9 +24,8 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { TextIcon } from "@hugeicons/core-free-icons";
 
 const FONT_TABS = [
-	{ key: "all", label: "Todas as fontes" },
-	{ key: "my-fonts", label: "Minhas fontes" },
-	{ key: "favorites", label: "Favoritas" },
+	{ key: "installed", label: "Do computador", search: "no computador" },
+	{ key: "google", label: "Google Fonts", search: "no Google Fonts" },
 ] as const;
 
 type FontTab = (typeof FONT_TABS)[number]["key"];
@@ -45,9 +49,30 @@ export function FontPicker({
 }: FontPickerProps) {
 	const [open, setOpen] = useState(false);
 	const [search, setSearch] = useState("");
-	const [activeTab, setActiveTab] = useState<FontTab>("all");
+	const [activeTab, setActiveTab] = useState<FontTab>("installed");
+	const [installed, setInstalled] = useState(getInstalledFonts);
 	const searchInputRef = useRef<HTMLInputElement>(null);
-	const { atlas, status, fontNames, retry: handleRetry } = useFontAtlas({ open });
+	const { atlas, status, retry: handleRetry } = useFontAtlas({ open });
+	const isGoogle = activeTab === "google";
+
+	useEffect(() => {
+		if (!open) return;
+		let isCurrent = true;
+		void readInstalledFonts().then((fonts) => {
+			if (isCurrent) setInstalled(fonts);
+		});
+		return () => {
+			isCurrent = false;
+		};
+	}, [open]);
+
+	const fontNames = useMemo(
+		() =>
+			isGoogle
+				? Object.keys(atlas?.fonts ?? {}).sort()
+				: installed.map(({ name }) => name),
+		[isGoogle, atlas, installed],
+	);
 
 	const filteredFonts = useMemo(() => {
 		if (!search) return fontNames;
@@ -62,7 +87,7 @@ export function FontPicker({
 
 	const handleSelect = useCallback(
 		async ({ family }: { family: string }) => {
-			if (!SYSTEM_FONTS.has(family)) {
+			if (!isLocalFont({ family })) {
 				try {
 					await loadFullFont({ family });
 				} catch {
@@ -78,12 +103,11 @@ export function FontPicker({
 	useEffect(() => {
 		if (!open) {
 			setSearch("");
-			setActiveTab("all");
+			setActiveTab("installed");
 		}
 	}, [open]);
 
-	const activeTabLabel =
-		FONT_TABS.find((t) => t.key === activeTab)?.label.toLowerCase() ?? "";
+	const searchPlace = FONT_TABS.find((t) => t.key === activeTab)?.search ?? "";
 
 	return (
 		<Popover open={open} onOpenChange={setOpen}>
@@ -97,7 +121,15 @@ export function FontPicker({
 					<span className="text-muted-foreground [&_svg]:size-3.5 shrink-0">
 						<HugeiconsIcon icon={TextIcon} />
 					</span>
-					<span className="truncate" style={{ fontFamily: defaultValue }}>
+					<span
+						className="truncate"
+						style={
+							defaultValue &&
+							findInstalledFont({ family: defaultValue })?.hasLetters !== false
+								? { fontFamily: `"${defaultValue}"` }
+								: undefined
+						}
+					>
 						{defaultValue ?? "Escolha uma fonte"}
 					</span>
 				</div>
@@ -120,7 +152,7 @@ export function FontPicker({
 					<Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 shrink-0 opacity-50" />
 					<Input
 						ref={searchInputRef}
-						placeholder={`Buscar em ${activeTabLabel}...`}
+						placeholder={`Buscar ${searchPlace}...`}
 						value={search}
 						onChange={(event) => setSearch(event.target.value)}
 						size="xs"
@@ -144,12 +176,12 @@ export function FontPicker({
 						</button>
 					))}
 				</div>
-				{status === "loading" && (
+				{isGoogle && status === "loading" && (
 					<div className="py-8 text-center text-sm text-muted-foreground">
 						Carregando fontes...
 					</div>
 				)}
-				{status === "error" && (
+				{isGoogle && status === "error" && (
 					<div className="flex flex-col items-center gap-3 py-8 px-4">
 						<p className="text-sm text-muted-foreground text-center">
 							Não foi possível carregar as fontes.
@@ -159,21 +191,22 @@ export function FontPicker({
 						</Button>
 					</div>
 				)}
-				{status === "idle" &&
-					fontNames.length > 0 &&
+				{fontNames.length > 0 &&
 					filteredFonts.length === 0 && (
 						<div className="py-6 text-center text-sm text-muted-foreground">
 							Nenhuma fonte encontrada.
 						</div>
 					)}
-				{status === "idle" && atlas && filteredFonts.length > 0 && (
+				{filteredFonts.length > 0 && (
 					<List
+						// Starts at the top again
+						key={`${activeTab}|${search}`}
 						rowCount={filteredFonts.length}
 						rowHeight={ROW_HEIGHT}
 						overscanCount={OVERSCAN}
 						rowComponent={FontRow}
 						rowProps={{
-							atlas,
+							atlas: isGoogle ? atlas : null,
 							filteredFonts,
 							selectedFont: defaultValue,
 							onFontSelect: handleSelect,
@@ -208,7 +241,8 @@ function FontSpritePreview({ entry }: { entry: FontAtlasEntry }) {
 }
 
 type FontRowProps = {
-	atlas: FontAtlas;
+	/** Null for the fonts of the computer. */
+	atlas: FontAtlas | null;
 	filteredFonts: string[];
 	selectedFont: string | undefined;
 	onFontSelect: (params: { family: string }) => void;
@@ -223,9 +257,10 @@ function FontRow({
 	onFontSelect,
 }: RowComponentProps<FontRowProps>) {
 	const fontName = filteredFonts[index];
-	const entry = atlas.fonts[fontName];
+	const entry = atlas?.fonts[fontName];
 	const isSelected = fontName === selectedFont;
-	const isSystemFont = SYSTEM_FONTS.has(fontName);
+	const canShowItself =
+		findInstalledFont({ family: fontName })?.hasLetters !== false;
 
 	return (
 		<button
@@ -245,12 +280,15 @@ function FontRow({
 			aria-label={fontName}
 		>
 			<div className="min-w-0 overflow-hidden">
-				{isSystemFont ? (
-					<span className="text-xl text-foreground/85" style={{ fontFamily: fontName }}>
+				{entry ? (
+					<FontSpritePreview entry={entry} />
+				) : (
+					<span
+						className="text-foreground/85 text-lg whitespace-nowrap"
+						style={canShowItself ? { fontFamily: `"${fontName}"` } : undefined}
+					>
 						{fontName}
 					</span>
-				) : (
-					<FontSpritePreview entry={entry} />
 				)}
 			</div>
 		</button>

@@ -4,6 +4,7 @@ import { Copy, Minus, Square, X } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { EditorCore } from "@/core";
+import { McpConnection } from "@/mcp/components/mcp-connection";
 import { DEFAULT_LOGO_URL } from "@/site/brand";
 import { cn } from "@/utils/ui";
 
@@ -13,7 +14,6 @@ interface AppWindow {
 	toggleMaximize(): Promise<void>;
 	close(): Promise<void>;
 	isMaximized(): Promise<boolean>;
-	setFullscreen(isFullscreen: boolean): Promise<void>;
 	onResized(handler: () => void): Promise<() => void>;
 	onCloseRequested(handler: () => Promise<void>): Promise<() => void>;
 }
@@ -87,6 +87,7 @@ export function TitleBar() {
 				/>
 				<span className="text-xs font-semibold tracking-tight">Capicorte</span>
 			</div>
+			<McpConnection />
 			<div className="ml-auto flex h-full">
 				<WindowButton
 					label="Minimizar"

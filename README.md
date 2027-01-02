@@ -11,6 +11,8 @@ Editor de vídeo gratuito para Windows, em português e com código aberto. Func
 - Edição em linha do tempo, com texto, efeitos, máscaras e legendas
 - Corte de fotos manual e automático, com um clique
 - Efeitos em fotos e vídeos: preto e branco, sépia, vinheta, TV antiga e outros
+- Chroma key, para trocar o fundo verde ou azul
+- Textos, adesivos e formas que seguem um objeto no vídeo
 - 29 transições entre clipes: dissolver, zoom rápido, falha digital, cubo, papel rasgado, vidro quebrado e outras
 - Troca de resolução (480p a 4K) e de proporção durante a edição
 - Aba do YouTube para baixar vídeos seus, livres ou com permissão de uso
@@ -19,7 +21,9 @@ Editor de vídeo gratuito para Windows, em português e com código aberto. Func
 - Extração do áudio de vídeos, ou troca do vídeo só pelo som
 - Gravação pelo microfone
 - Melhoria de áudio: remover ruído, destacar a voz e corrigir volume baixo
-- Adesivos: desenhos, emojis, bandeiras e formas
+- Adesivos: desenhos, emojis, bandeiras, formas e imagens do Emoji.gg
+- Fontes instaladas no computador e do Google Fonts
+- Controle por IA, desligado por padrão: o Claude e outros programas com MCP podem editar os projetos
 - Aviso de versão nova, com atualização por um clique
 
 ## Como usar
@@ -70,6 +74,8 @@ O app usa a biblioteca [SoundTouchJS](https://github.com/cutterbl/SoundTouchJS) 
 
 24 das transições vêm do projeto [GL Transitions](https://github.com/gl-transitions/gl-transitions), com licença MIT. O código, a licença e os nomes dos autores estão em [`apps/web/src/transitions/gl-transitions`](apps/web/src/transitions/gl-transitions).
 
-A aba do YouTube usa dois programas que não fazem parte do Capicorte: [yt-dlp](https://github.com/yt-dlp/yt-dlp) e [QuickJS-ng](https://github.com/quickjs-ng/quickjs). O app só os baixa, das páginas oficiais, quando a pessoa clica em "Baixar ferramentas". O Capicorte não tem ligação com o YouTube.
+A aba do YouTube usa dois programas que não fazem parte do Capicorte: [yt-dlp](https://github.com/yt-dlp/yt-dlp) e [QuickJS-ng](https://github.com/quickjs-ng/quickjs). O app os baixa das páginas oficiais na primeira busca de um vídeo. O Capicorte não tem ligação com o YouTube.
+
+A aba Emoji.gg mostra imagens enviadas por usuários ao site [emoji.gg](https://emoji.gg), cada uma com a sua licença. O Capicorte não tem ligação com o site.
 
 As licenças dos outros componentes acompanham cada versão, no arquivo `LICENCAS-DE-TERCEIROS.txt`.

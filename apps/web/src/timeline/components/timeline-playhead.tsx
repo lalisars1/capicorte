@@ -65,7 +65,7 @@ export function TimelinePlayhead({
 	const totalHeight = Math.max(
 		0,
 		timelineContainerHeight -
-			(hasHorizontalScrollbar ? TIMELINE_SCROLLBAR_SIZE_PX - 5 : 0),
+			(hasHorizontalScrollbar ? TIMELINE_SCROLLBAR_SIZE_PX : 0),
 	);
 
 	const currentTime = editor.playback.getCurrentTime();
@@ -127,7 +127,7 @@ export function TimelinePlayhead({
 			<button
 				type="button"
 				aria-label="Arrastar cursor"
-				className={`pointer-events-auto absolute top-1 left-1/2 size-3 -translate-x-1/2 transform cursor-col-resize rounded-full border-2 shadow-xs ${isSnappingToPlayhead ? "bg-primary border-primary" : "bg-primary border-primary/50"}`}
+				className={`bg-primary pointer-events-auto absolute top-0 left-1/2 h-4 w-3 -translate-x-1/2 cursor-col-resize rounded-t-[4px] [clip-path:polygon(0_0,100%_0,100%_62%,50%_100%,0_62%)] ${isSnappingToPlayhead ? "brightness-125" : ""}`}
 				onMouseDown={handlePlayheadMouseDown}
 			/>
 		</div>

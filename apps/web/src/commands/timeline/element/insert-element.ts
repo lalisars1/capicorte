@@ -28,6 +28,8 @@ type InsertElementPlacement =
 export interface InsertElementParams {
 	element: CreateTimelineElement;
 	placement: InsertElementPlacement;
+	/** Goes over the video: never on the main track, nor sets the video size. */
+	isOverlay?: boolean;
 }
 
 export class InsertElementCommand extends Command {
@@ -35,15 +37,17 @@ export class InsertElementCommand extends Command {
 	private savedState: SceneTracks | null = null;
 	private targetTrackId: string | null = null;
 
-	constructor({ element, placement }: InsertElementParams) {
+	constructor({ element, placement, isOverlay = false }: InsertElementParams) {
 		super();
 		this.elementId = generateUUID();
 		this.element = element;
 		this.placement = placement;
+		this.isOverlay = isOverlay;
 	}
 
 	private element: CreateTimelineElement;
 	private placement: InsertElementPlacement;
+	private isOverlay: boolean;
 
 	execute(): CommandResult | undefined {
 		const editor = EditorCore.getInstance();
@@ -81,7 +85,7 @@ export class InsertElementCommand extends Command {
 		const isVisualMedia =
 			newElement.type === "video" || newElement.type === "image";
 
-		if (isFirstElement && isVisualMedia) {
+		if (isFirstElement && isVisualMedia && !this.isOverlay) {
 			const mediaAssets = editor.media.getAssets();
 			const activeProject = editor.project.getActive();
 			const asset = mediaAssets.find(
@@ -229,7 +233,7 @@ export class InsertElementCommand extends Command {
 			return null;
 		}
 
-		const placementResult = resolveTrackPlacement({
+		const subject = {
 			tracks,
 			...(placement.mode === "auto" && placement.trackType
 				? { trackType: placement.trackType }
@@ -240,11 +244,24 @@ export class InsertElementCommand extends Command {
 					duration: element.duration,
 				},
 			],
+		};
+		let placementResult = resolveTrackPlacement({
+			...subject,
 			strategy:
 				placement.mode === "explicit"
 					? { type: "explicit", trackId: placement.trackId }
 					: { type: "firstAvailable" },
 		});
+		if (
+			this.isOverlay &&
+			placementResult?.kind === "existingTrack" &&
+			placementResult.trackId === tracks.main.id
+		) {
+			placementResult = resolveTrackPlacement({
+				...subject,
+				strategy: { type: "alwaysNew", position: "highest" },
+			});
+		}
 		if (!placementResult) {
 			if (placement.mode === "explicit") {
 				const targetTrack =

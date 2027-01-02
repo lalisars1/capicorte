@@ -1,5 +1,6 @@
 import type { FrameRate } from "opencut-wasm";
 import type { MediaAsset } from "@/media/types";
+import { TICKS_PER_SECOND } from "@/wasm";
 
 type MediaAssetFpsInput = Pick<MediaAsset, "type" | "fps">;
 
@@ -16,6 +17,7 @@ const STANDARD_FRAME_RATES: Array<{ value: number; rate: FrameRate }> = [
 	{ value: 120, rate: { numerator: 120, denominator: 1 } },
 ];
 
+/** Recordings that drop a few frames average a little off the standard. */
 const STANDARD_FRAME_RATE_TOLERANCE = 0.01;
 
 export function frameRateToFloat(rate: FrameRate): number {
@@ -32,26 +34,32 @@ export function frameRatesEqual({
 	return a.numerator === b.numerator && a.denominator === b.denominator;
 }
 
+/**
+ * Always gives a rate whose frames last a whole number of ticks. With any other
+ * one there is no timecode and nothing snaps to the frames.
+ */
 export function floatToFrameRate(fps: number): FrameRate {
-	const standard = STANDARD_FRAME_RATES.find(
-		(candidate) => Math.abs(fps - candidate.value) <= STANDARD_FRAME_RATE_TOLERANCE,
+	const distance = ({ value }: { value: number }) => Math.abs(fps - value);
+	const nearest = STANDARD_FRAME_RATES.reduce((best, candidate) =>
+		distance(candidate) < distance(best) ? candidate : best,
 	);
-	if (standard) return standard.rate;
-
-	if (Number.isInteger(fps)) {
-		return { numerator: fps, denominator: 1 };
+	if (distance(nearest) <= nearest.value * STANDARD_FRAME_RATE_TOLERANCE) {
+		return nearest.rate;
 	}
 
-	const ARBITRARY_DENOMINATOR = 1_000_000;
-	const scaledNumerator = Math.round(fps * ARBITRARY_DENOMINATOR);
-	const divisor = gcd({
-		left: scaledNumerator,
-		right: ARBITRARY_DENOMINATOR,
-	});
+	const ticksPerFrame = Math.max(1, Math.round(TICKS_PER_SECOND / fps));
+	const divisor = gcd({ left: TICKS_PER_SECOND, right: ticksPerFrame });
 	return {
-		numerator: scaledNumerator / divisor,
-		denominator: ARBITRARY_DENOMINATOR / divisor,
+		numerator: TICKS_PER_SECOND / divisor,
+		denominator: ticksPerFrame / divisor,
 	};
+}
+
+/** Projects saved before could keep a rate without whole frames. */
+export function repairFrameRate(rate: FrameRate): FrameRate {
+	const hasWholeFrames =
+		(TICKS_PER_SECOND * rate.denominator) % rate.numerator === 0;
+	return hasWholeFrames ? rate : floatToFrameRate(frameRateToFloat(rate));
 }
 
 function gcd({ left, right }: { left: number; right: number }): number {
@@ -100,5 +108,6 @@ export function getRaisedProjectFpsForImportedMedia({
 		return null;
 	}
 
-	return floatToFrameRate(highestImportedVideoFps);
+	const raised = floatToFrameRate(highestImportedVideoFps);
+	return frameRateToFloat(raised) > currentFpsFloat ? raised : null;
 }

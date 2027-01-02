@@ -7,7 +7,8 @@ import { invokeAction } from "@/actions";
 import { EditableTimecode } from "@/components/editable-timecode";
 import { Button } from "@/components/ui/button";
 import {
-	FullScreenIcon,
+	ArrowExpand02Icon,
+	ArrowShrink02Icon,
 	PauseIcon,
 	PlayIcon,
 } from "@hugeicons/core-free-icons";
@@ -28,10 +29,13 @@ import { usePreviewStore } from "@/preview/preview-store";
 import type { MediaTime } from "@/wasm";
 
 export function PreviewToolbar({
-	onToggleFullscreen,
+	isExpanded,
+	onToggleExpanded,
 }: {
-	onToggleFullscreen: () => void;
+	isExpanded: boolean;
+	onToggleExpanded: () => void;
 }) {
+	const expandLabel = isExpanded ? "Reduzir prévia (Esc)" : "Expandir prévia";
 	return (
 		<div className="grid grid-cols-[1fr_auto_1fr] items-center pb-3 pt-5 px-5">
 			<TimecodeDisplay />
@@ -55,11 +59,13 @@ export function PreviewToolbar({
 				</GridPopover> */}
 				<Button
 					variant="text"
-					onClick={onToggleFullscreen}
-					aria-label="Tela cheia"
-					title="Tela cheia"
+					onClick={onToggleExpanded}
+					aria-label={expandLabel}
+					title={expandLabel}
 				>
-					<HugeiconsIcon icon={FullScreenIcon} />
+					<HugeiconsIcon
+						icon={isExpanded ? ArrowShrink02Icon : ArrowExpand02Icon}
+					/>
 				</Button>
 			</div>
 		</div>

@@ -59,7 +59,12 @@ import {
 	getCumulativeHeightBefore,
 	getTotalTracksHeight,
 } from "./track-layout";
-import { SELECTED_TRACK_ROW_CLASS } from "./theme";
+import {
+	SELECTED_TRACK_ROW_CLASS,
+	TIMELINE_HEADER_CLASS,
+	TIMELINE_TRACK_THEME,
+	TRACK_ROW_CLASS,
+} from "./theme";
 import {
 	computeTrackExpansionHeight,
 	getTrackExpandedRows,
@@ -90,24 +95,24 @@ import { cn } from "@/utils/ui";
 
 const FALLBACK_CONTAINER_WIDTH = 1000;
 const TRACK_ICONS: Record<TimelineTrack["type"], ReactNode> = {
-	video: <OcVideoIcon className="text-muted-foreground size-4 shrink-0" />,
+	video: <OcVideoIcon className="size-3.5 shrink-0" />,
 	text: (
 		<HugeiconsIcon
 			icon={TextIcon}
-			className="text-muted-foreground size-4 shrink-0"
+			className="size-3.5 shrink-0"
 		/>
 	),
 	audio: (
 		<HugeiconsIcon
 			icon={MusicNote03Icon}
-			className="text-muted-foreground size-4 shrink-0"
+			className="size-3.5 shrink-0"
 		/>
 	),
-	graphic: <OcShapesIcon className="text-muted-foreground size-4 shrink-0" />,
+	graphic: <OcShapesIcon className="size-3.5 shrink-0" />,
 	effect: (
 		<HugeiconsIcon
 			icon={MagicWand05Icon}
-			className="text-muted-foreground size-4 shrink-0"
+			className="size-3.5 shrink-0"
 		/>
 	),
 };
@@ -470,7 +475,10 @@ export function Timeline() {
 						headerHeight={timelineHeaderHeight}
 					/>
 
-					<div ref={rulerScrollRef} className="shrink-0 overflow-hidden">
+					<div
+						ref={rulerScrollRef}
+						className={cn("shrink-0 overflow-hidden", TIMELINE_HEADER_CLASS)}
+					>
 						<div
 							ref={timelineHeaderRef}
 							className="flex flex-col"
@@ -637,11 +645,15 @@ function TrackLabelsPanel({
 			style={{ width: `${TIMELINE_TRACK_LABELS_COLUMN_WIDTH_PX}px` }}
 		>
 			<div
-				className="shrink-0"
+				className={cn("shrink-0", TIMELINE_HEADER_CLASS)}
 				style={{ height: timelineHeaderHeight || 48 }}
 			/>
 			<div ref={trackLabelsRef} className="flex-1 overflow-hidden">
-				<div ref={trackLabelsScrollRef} className="size-full overflow-hidden">
+				{/* Without the anchor, a track added on top would scroll only this side */}
+				<div
+					ref={trackLabelsScrollRef}
+					className="size-full overflow-hidden [overflow-anchor:none]"
+				>
 					{tracks.length > 0 && (
 						<div
 							className="flex flex-col"
@@ -656,20 +668,28 @@ function TrackLabelsPanel({
 										key={track.id}
 										className={cn(
 											"group flex flex-col",
-											tracksWithSelection.has(track.id) &&
-												SELECTED_TRACK_ROW_CLASS,
+											tracksWithSelection.has(track.id)
+												? SELECTED_TRACK_ROW_CLASS
+												: TRACK_ROW_CLASS,
 										)}
 										style={{
 											height: `${baseHeight + getTrackExpansionHeight(index)}px`,
 										}}
 									>
 										<div
-											className="flex shrink-0 items-center justify-end gap-2 px-3"
+											className="flex shrink-0 items-center gap-0.5 pr-1.5 pl-2.5"
 											style={{ height: `${baseHeight}px` }}
 										>
+											<TrackIcon track={track} />
+											<span className="flex-1" />
 											{canTrackHaveAudio(track) && (
 												<TrackToggleIcon
 													isOff={track.muted}
+													label={
+														track.muted
+															? "Ativar som da faixa"
+															: "Silenciar faixa"
+													}
 													icons={{
 														on: VolumeHighIcon,
 														off: VolumeOffIcon,
@@ -684,6 +704,7 @@ function TrackLabelsPanel({
 											{canTrackBeHidden(track) && (
 												<TrackToggleIcon
 													isOff={track.hidden}
+													label={track.hidden ? "Mostrar faixa" : "Ocultar faixa"}
 													icons={{
 														on: ViewIcon,
 														off: ViewOffSlashIcon,
@@ -695,7 +716,6 @@ function TrackLabelsPanel({
 													}
 												/>
 											)}
-											<TrackIcon track={track} />
 										</div>
 										{expandedRows.length > 0 && (
 											<PropertyTree rows={expandedRows} />
@@ -809,7 +829,9 @@ function TimelineTrackRows({
 						<div
 							className={cn(
 								"absolute right-0 left-0 transition-colors",
-								tracksWithSelection.has(track.id) && SELECTED_TRACK_ROW_CLASS,
+								tracksWithSelection.has(track.id)
+									? SELECTED_TRACK_ROW_CLASS
+									: TRACK_ROW_CLASS,
 							)}
 							style={{
 								top: `${TIMELINE_CONTENT_TOP_PADDING_PX + getCumulativeHeightBefore({ tracks, trackIndex: index, getExtraHeight: getTrackExpansionHeight })}px`,
@@ -900,15 +922,26 @@ function TimelineGutter({
 }
 
 function TrackIcon({ track }: { track: TimelineTrack }) {
-	return <>{TRACK_ICONS[track.type]}</>;
+	return (
+		<span
+			className={cn(
+				"flex size-5 shrink-0 items-center justify-center rounded-[5px]",
+				TIMELINE_TRACK_THEME[track.type].iconClassName,
+			)}
+		>
+			{TRACK_ICONS[track.type]}
+		</span>
+	);
 }
 
 function TrackToggleIcon({
 	isOff,
+	label,
 	icons,
 	onClick,
 }: {
 	isOff: boolean;
+	label: string;
 	icons: {
 		on: IconSvgElement;
 		off: IconSvgElement;
@@ -916,21 +949,22 @@ function TrackToggleIcon({
 	onClick: () => void;
 }) {
 	return (
-		<>
-			{isOff ? (
-				<HugeiconsIcon
-					icon={icons.off}
-					className="text-destructive size-4 cursor-pointer"
-					onClick={onClick}
-				/>
-			) : (
-				<HugeiconsIcon
-					icon={icons.on}
-					className="text-muted-foreground size-4 cursor-pointer"
-					onClick={onClick}
-				/>
+		<button
+			type="button"
+			// Focus would scroll the labels away from their tracks
+			tabIndex={-1}
+			aria-label={label}
+			title={label}
+			className={cn(
+				"hover:bg-foreground/10 flex size-6 cursor-pointer items-center justify-center rounded-md transition-colors",
+				isOff
+					? "text-destructive"
+					: "text-muted-foreground hover:text-foreground",
 			)}
-		</>
+			onClick={onClick}
+		>
+			<HugeiconsIcon icon={isOff ? icons.off : icons.on} className="size-4" />
+		</button>
 	);
 }
 

@@ -6,6 +6,9 @@ import { useEditor } from "@/editor/use-editor";
 import { useRafLoop } from "@/hooks/use-raf-loop";
 import { useContainerSize } from "@/hooks/use-container-size";
 import { useFullscreen } from "@/hooks/use-fullscreen";
+import { useExpandedPreview } from "@/preview/use-expanded-preview";
+import { IS_DESKTOP } from "@/site/desktop";
+import { cn } from "@/utils/ui";
 import { CanvasRenderer } from "@/services/renderer/canvas-renderer";
 import { TICKS_PER_SECOND } from "@/wasm";
 import type { RootNode } from "@/services/renderer/nodes/root-node";
@@ -72,7 +75,7 @@ export function PreviewPanel({
 	const containerRef = useRef<HTMLDivElement>(null);
 	const [container, setContainer] = useState<HTMLDivElement | null>(null);
 	const { toggleFullscreen } = useFullscreen({ containerRef });
-	const { toggleFullscreen: toggleEditorFullscreen } = useFullscreen();
+	const { isExpanded, toggleExpanded } = useExpandedPreview();
 	const handleContainerRef = useCallback((node: HTMLDivElement | null) => {
 		containerRef.current = node;
 		setContainer(node);
@@ -81,12 +84,19 @@ export function PreviewPanel({
 	return (
 		<div
 			ref={handleContainerRef}
-			className="panel bg-background relative flex size-full min-h-0 min-w-0 flex-col rounded-sm border"
+			className={cn(
+				"panel bg-background flex min-h-0 min-w-0 flex-col",
+				isExpanded
+					? // The title bar stays, to move and close the window
+						cn("fixed inset-x-0 bottom-0 z-50", IS_DESKTOP ? "top-9" : "top-0")
+					: "relative size-full rounded-sm border",
+			)}
 		>
 			<PreviewCanvas
 				container={container}
 				onToggleFullscreen={toggleFullscreen}
-				onToggleEditorFullscreen={toggleEditorFullscreen}
+				isExpanded={isExpanded}
+				onToggleExpanded={toggleExpanded}
 				overlayControls={overlayControls}
 				overlayInstances={overlayInstances}
 				onOverlayVisibilityChange={onOverlayVisibilityChange}
@@ -128,14 +138,16 @@ function RenderTreeController() {
 function PreviewCanvas({
 	container,
 	onToggleFullscreen,
-	onToggleEditorFullscreen,
+	isExpanded,
+	onToggleExpanded,
 	overlayControls,
 	overlayInstances,
 	onOverlayVisibilityChange,
 }: {
 	container: HTMLElement | null;
 	onToggleFullscreen: () => void;
-	onToggleEditorFullscreen: () => void;
+	isExpanded: boolean;
+	onToggleExpanded: () => void;
 	overlayControls: PreviewOverlayControl[];
 	overlayInstances: PreviewOverlayInstance[];
 	onOverlayVisibilityChange: (params: {
@@ -367,7 +379,10 @@ function PreviewCanvas({
 						/>
 					</ContextMenu>
 				</div>
-				<PreviewToolbar onToggleFullscreen={onToggleEditorFullscreen} />
+				<PreviewToolbar
+					isExpanded={isExpanded}
+					onToggleExpanded={onToggleExpanded}
+				/>
 			</div>
 		</PreviewViewportProvider>
 	);

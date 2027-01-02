@@ -221,8 +221,9 @@ dependencies = [
 
 [[package]]
 name = "capicorte"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
+ "getrandom 0.3.4",
  "libc",
  "minisign-verify",
  "semver",
@@ -233,6 +234,7 @@ dependencies = [
  "tauri-build",
  "ureq",
  "webkit2gtk",
+ "windows",
  "windows-sys 0.61.2",
 ]
 

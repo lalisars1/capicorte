@@ -53,43 +53,42 @@ export function YoutubeView() {
 
 	return (
 		<PanelView title="YouTube" contentClassName="flex flex-col gap-3 pb-4">
-			{isReady === false && <InstallTools />}
-			{isReady && <SearchVideo />}
+			<SearchVideo />
 			{error && (
 				<p role="alert" className="text-destructive text-xs">
 					{error}
 				</p>
 			)}
-			{isReady && <Footer />}
+			<Footer canUpdate={isReady === true} />
 		</PanelView>
 	);
 }
 
-function InstallTools() {
+/** They come by themselves, with the first search. */
+function ToolsProgress() {
+	const isReady = useYoutubeStore((state) => state.isReady);
 	const task = useYoutubeStore((state) => state.task);
 	const bytes = useYoutubeStore((state) => state.bytes);
-	const installTools = useYoutubeStore((state) => state.installTools);
-	const isInstalling = task === "installing";
 	const megabytes = isLinux() ? TOOLS_MB.linux : TOOLS_MB.windows;
 
-	return (
-		<div className="flex flex-col gap-3 text-sm">
-			<p>
-				Para baixar vídeos, o Capicorte usa dois programas gratuitos: yt-dlp e
-				QuickJS.
-			</p>
-			<p className="text-muted-foreground text-xs">
-				Eles vêm das páginas oficiais no GitHub (cerca de {megabytes} MB),
-				ficam só na pasta do Capicorte e não são instalados no sistema.
-			</p>
-			{isInstalling && (
+	if (task === "installing" && bytes > 0) {
+		return (
+			<div className="flex flex-col gap-2">
+				<p className="text-muted-foreground text-xs">
+					{isReady
+						? "Atualizando as ferramentas..."
+						: "Preparando a primeira busca. É só desta vez..."}
+				</p>
 				<Progress value={Math.min(99, bytes / (megabytes * 10_000))} />
-			)}
-			<Button disabled={isInstalling} onClick={() => void installTools()}>
-				{isInstalling ? <Spinner /> : <Download className="size-4" />}
-				{isInstalling ? "Baixando..." : "Baixar ferramentas"}
-			</Button>
-		</div>
+			</div>
+		);
+	}
+	if (isReady !== false || task) return null;
+	return (
+		<p className="text-muted-foreground text-xs">
+			A primeira busca demora um pouco mais: o app baixa sozinho, do GitHub, os
+			programas gratuitos yt-dlp e QuickJS (cerca de {megabytes} MB).
+		</p>
 	);
 }
 
@@ -126,9 +125,14 @@ function SearchVideo() {
 					className="shrink-0"
 					disabled={task !== null || !link.trim()}
 				>
-					{task === "searching" ? <Spinner /> : <Search />}
+					{task === "searching" || task === "installing" ? (
+						<Spinner />
+					) : (
+						<Search />
+					)}
 				</Button>
 			</form>
+			<ToolsProgress />
 			{task === "searching" && (
 				<p className="text-muted-foreground text-xs">
 					Procurando o vídeo, leva alguns segundos...
@@ -230,7 +234,7 @@ function VideoCard({ video }: { video: YoutubeVideo }) {
 	);
 }
 
-function Footer() {
+function Footer({ canUpdate }: { canUpdate: boolean }) {
 	const task = useYoutubeStore((state) => state.task);
 	const installTools = useYoutubeStore((state) => state.installTools);
 	const isUpdating = task === "installing";
@@ -241,17 +245,19 @@ function Footer() {
 				Baixe só vídeos seus, de licença livre ou que você tenha permissão para
 				usar.
 			</p>
-			<Button
-				size="sm"
-				variant="ghost"
-				className="-ml-2"
-				title="Use quando os downloads pararem de funcionar"
-				disabled={task !== null}
-				onClick={() => void installTools()}
-			>
-				{isUpdating ? <Spinner /> : <RefreshCw className="size-3.5" />}
-				Atualizar ferramentas
-			</Button>
+			{canUpdate && (
+				<Button
+					size="sm"
+					variant="ghost"
+					className="-ml-2"
+					title="Use quando os downloads pararem de funcionar"
+					disabled={task !== null}
+					onClick={() => void installTools()}
+				>
+					{isUpdating ? <Spinner /> : <RefreshCw className="size-3.5" />}
+					Atualizar ferramentas
+				</Button>
+			)}
 		</footer>
 	);
 }

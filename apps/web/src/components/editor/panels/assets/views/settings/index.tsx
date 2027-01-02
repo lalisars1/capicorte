@@ -37,11 +37,13 @@ import {
 	RESOLUTION_PRESETS,
 } from "@/canvas/resolution";
 import { useCanvasSize } from "@/canvas/use-canvas-size";
+import { McpSettings } from "@/mcp/components/mcp-settings";
+import { IS_DESKTOP } from "@/site/desktop";
 
-type SettingsView = "project-info" | "background";
+type SettingsView = "project-info" | "background" | "ai";
 
 function isSettingsView(value: string): value is SettingsView {
-	return value === "project-info" || value === "background";
+	return value === "project-info" || value === "background" || value === "ai";
 }
 
 const PRESET_LABELS: Record<string, string> = {
@@ -171,6 +173,7 @@ export function SettingsView() {
 					<TabsList>
 						<TabsTrigger value="project-info">Projeto</TabsTrigger>
 						<TabsTrigger value="background">Fundo</TabsTrigger>
+						{IS_DESKTOP && <TabsTrigger value="ai">IA</TabsTrigger>}
 					</TabsList>
 				</Tabs>
 			}
@@ -289,6 +292,7 @@ export function SettingsView() {
 				</div>
 			)}
 			{view === "background" && <BackgroundContent />}
+			{view === "ai" && <McpSettings />}
 		</PanelView>
 	);
 }

@@ -76,6 +76,32 @@ export const useYoutubeStore = create<YoutubeState>()((set, get) => {
 		}
 	};
 
+	const install = async () => {
+		const hasChanged = await youtubeApi.install({
+			onBytes: (bytes) => set({ bytes }),
+		});
+		set({ isReady: true });
+		return hasChanged;
+	};
+
+	/** Gets the tools when they are missing, or too old for what YouTube changed. */
+	const findVideo = async ({ link }: { link: string }) => {
+		try {
+			return await youtubeApi.getInfo({ link });
+		} catch (error) {
+			const code = getYoutubeErrorCode({ error });
+			const isMissing = code === "tools";
+			if (!isMissing && !code.startsWith("failed")) throw error;
+			set({ task: "installing", bytes: 0, ...(isMissing && { isReady: false }) });
+			const hasChanged = await install().catch((installError) => {
+				throw isMissing ? installError : error;
+			});
+			if (!isMissing && !hasChanged) throw error;
+			set({ task: "searching" });
+			return await youtubeApi.getInfo({ link });
+		}
+	};
+
 	return {
 		isReady: null,
 		link: "",
@@ -90,23 +116,17 @@ export const useYoutubeStore = create<YoutubeState>()((set, get) => {
 		},
 		installTools: () =>
 			run("installing", async () => {
-				const wasReady = get().isReady;
-				const hasChanged = await youtubeApi.install({
-					onBytes: (bytes) => set({ bytes }),
-				});
-				set({ isReady: true });
-				if (wasReady) {
-					toast.success(
-						hasChanged
-							? "Ferramentas atualizadas"
-							: "As ferramentas já estão na versão mais nova",
-					);
-				}
+				const hasChanged = await install();
+				toast.success(
+					hasChanged
+						? "Ferramentas atualizadas"
+						: "As ferramentas já estão na versão mais nova",
+				);
 			}),
 		search: () =>
 			run("searching", async () => {
 				set({ video: null });
-				set({ video: await youtubeApi.getInfo({ link: get().link }) });
+				set({ video: await findVideo({ link: get().link }) });
 			}),
 		download: (choice) =>
 			run("downloading", async () => {

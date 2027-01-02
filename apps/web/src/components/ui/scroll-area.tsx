@@ -7,7 +7,7 @@ const ScrollArea = React.forwardRef<
 >(({ className, children, ...props }, ref) => (
 	<div
 		ref={ref}
-		className={cn("scrollbar-thin overflow-auto", className)}
+		className={cn("overflow-auto", className)}
 		{...props}
 	>
 		{children}

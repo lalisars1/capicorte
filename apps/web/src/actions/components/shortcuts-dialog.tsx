@@ -126,7 +126,7 @@ export function ShortcutsDialog({
 					<DialogTitle>Atalhos do teclado</DialogTitle>
 				</DialogHeader>
 
-				<DialogBody className="scrollbar-thin grow overflow-y-auto">
+				<DialogBody className="grow overflow-y-auto">
 					<div className="flex flex-col gap-6">
 						{categories.map((category) => (
 							<div key={category} className="flex flex-col gap-1">

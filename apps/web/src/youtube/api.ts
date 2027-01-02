@@ -96,6 +96,7 @@ const ERROR_TEXTS: Record<string, string> = {
 	checksum:
 		"O arquivo baixado não confere com o original e foi descartado. Tente de novo.",
 	busy: "Já há um download em andamento.",
+	tools: "Faltam programas para baixar vídeos. Busque o vídeo de novo.",
 	project: "O projeto foi fechado antes de o download terminar.",
 };
 

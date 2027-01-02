@@ -36,6 +36,7 @@ async function saveInVideos({
 	}
 }
 
+/** Resolves to where the video is, as the user would call it. */
 export async function saveExportedVideo({
 	buffer,
 	name,
@@ -44,7 +45,7 @@ export async function saveExportedVideo({
 	buffer: ArrayBuffer;
 	name: string;
 	format: ExportFormat;
-}): Promise<void> {
+}): Promise<string> {
 	const savedName = await saveInVideos({ buffer, name, format });
 	if (savedName) {
 		toast.success("Vídeo exportado", {
@@ -55,7 +56,7 @@ export async function saveExportedVideo({
 				onClick: () => void window.__TAURI__?.core.invoke("export_show"),
 			},
 		});
-		return;
+		return `${getFolderLabel()}${isLinux() ? "/" : "\\"}${savedName}`;
 	}
 	downloadBuffer({
 		buffer,
@@ -65,4 +66,5 @@ export async function saveExportedVideo({
 	toast.success("Vídeo exportado", {
 		description: "Ele está na pasta Downloads",
 	});
+	return "Downloads";
 }
