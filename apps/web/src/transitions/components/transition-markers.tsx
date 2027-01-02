@@ -1,6 +1,6 @@
 "use client";
 
-import { Blend, Trash2 } from "lucide-react";
+import { Blend, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,8 +26,13 @@ import {
 	MIN_TRANSITION_DURATION,
 	TRANSITION_GROUPS,
 	type ActiveTransition,
+	type TransitionChoice,
 } from "@/transitions";
 import { applyTransition } from "@/transitions/actions";
+import {
+	openTransitionEditor,
+	useMyTransitionsStore,
+} from "@/transitions/custom/store";
 import { cn } from "@/utils/ui";
 import { TICKS_PER_SECOND } from "@/wasm";
 
@@ -100,13 +105,14 @@ function TransitionMarker({
 	const [isOpen, setIsOpen] = useState(false);
 	/** Set while the duration is being dragged, before it is saved. */
 	const [draft, setDraft] = useState<number | null>(null);
-	const { type, time, incoming, maxDuration } = transition;
+	const { type, recipe, time, incoming, maxDuration } = transition;
+	const myTransitions = useMyTransitionsStore((state) => state.items);
 	const duration = draft ?? transition.duration;
 	const width = Math.max(
 		timelineTimeToPixels({ time: duration, zoomLevel }),
 		MARKER_MIN_WIDTH_PX,
 	);
-	const name = getTransitionName({ type });
+	const name = getTransitionName({ type, recipe });
 
 	// Otherwise the first time it plays would stutter
 	useEffect(() => {
@@ -122,11 +128,41 @@ function TransitionMarker({
 				{
 					trackId,
 					elementId: incoming.id,
-					patch: { transitionIn: { type, duration: next } },
+					patch: {
+						transitionIn: { type, ...(recipe && { recipe }), duration: next },
+					},
 				},
 			],
 		});
 	};
+
+	const change = (choice: TransitionChoice) =>
+		applyTransition({
+			editor,
+			targets: [{ trackId, cut: transition }],
+			...choice,
+		});
+
+	const groups: Array<{
+		name: string;
+		items: ReadonlyArray<TransitionChoice & { name: string }>;
+	}> = [
+		...(myTransitions.length > 0
+			? [
+					{
+						name: "Minhas transições",
+						items: myTransitions.map((item) => ({
+							type: "custom" as const,
+							name: item.recipe.name,
+							recipe: item.recipe,
+						})),
+					},
+				]
+			: []),
+		...TRANSITION_GROUPS,
+	];
+	const isCurrent = (choice: TransitionChoice) =>
+		choice.type === type && choice.recipe?.id === recipe?.id;
 
 	const remove = () => {
 		setIsOpen(false);
@@ -237,7 +273,7 @@ function TransitionMarker({
 				}}
 			>
 				<div className="-mx-1 flex max-h-56 flex-col gap-2 overflow-y-auto px-1">
-					{TRANSITION_GROUPS.map((group) => (
+					{groups.map((group) => (
 						<section key={group.name} aria-label={group.name}>
 							<h3 className="text-muted-foreground pb-1 text-xs">
 								{group.name}
@@ -245,25 +281,22 @@ function TransitionMarker({
 							<div className="grid grid-cols-2 gap-1">
 								{group.items.map((option) => (
 									<Button
-										key={option.type}
+										key={option.recipe?.id ?? option.type}
 										ref={(button) => {
-											if (option.type === type) {
+											if (isCurrent(option)) {
 												button?.scrollIntoView({ block: "nearest" });
 											}
 										}}
 										size="sm"
-										variant={option.type === type ? "secondary" : "ghost"}
-										aria-pressed={option.type === type}
-										className="justify-start"
+										variant={isCurrent(option) ? "secondary" : "ghost"}
+										aria-pressed={isCurrent(option)}
+										title={option.name}
+										className="min-w-0 justify-start"
 										onClick={() =>
-											applyTransition({
-												editor,
-												targets: [{ trackId, cut: transition }],
-												type: option.type,
-											})
+											change({ type: option.type, recipe: option.recipe })
 										}
 									>
-										{option.name}
+										<span className="truncate">{option.name}</span>
 									</Button>
 								))}
 							</div>
@@ -289,6 +322,22 @@ function TransitionMarker({
 				<p className="text-muted-foreground text-xs">
 					Máximo neste corte: {formatSeconds({ duration: maxDuration })} s.
 				</p>
+				{recipe && (
+					<Button
+						variant="outline"
+						size="sm"
+						onClick={() => {
+							setIsOpen(false);
+							openTransitionEditor({
+								recipe,
+								onSaved: (saved) => change({ type: "custom", recipe: saved }),
+							});
+						}}
+					>
+						<Pencil className="size-3.5" />
+						Editar transição
+					</Button>
+				)}
 				<Button variant="outline" size="sm" onClick={remove}>
 					<Trash2 className="size-3.5" />
 					Remover transição

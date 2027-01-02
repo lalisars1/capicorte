@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
 	Popover,
 	PopoverContent,
@@ -13,6 +13,7 @@ import { Progress } from "@/components/ui/progress";
 import { Checkbox } from "@/components/ui/checkbox";
 import { saveExportedVideo } from "@/export/save";
 import { ExportsFolder } from "@/folders/components/exports-folder";
+import { refreshDrive, sendVideo, useDriveStore } from "@/drive/store";
 import { IS_DESKTOP } from "@/site/desktop";
 import { Check, Copy, Download, RotateCcw, Upload } from "lucide-react";
 import {
@@ -20,6 +21,7 @@ import {
 	EXPORT_QUALITY_VALUES,
 	type ExportFormat,
 	type ExportQuality,
+	getExportMimeType,
 } from "@/export";
 import {
 	Section,
@@ -29,6 +31,8 @@ import {
 } from "@/components/section";
 import { useEditor } from "@/editor/use-editor";
 import { DEFAULT_EXPORT_OPTIONS } from "@/export/defaults";
+
+const SEND_KEY = "capicorte-send-to-drive";
 
 function isExportFormat(value: string): value is ExportFormat {
 	return EXPORT_FORMAT_VALUES.some((formatValue) => formatValue === value);
@@ -91,6 +95,16 @@ function ExportPopover({
 		DEFAULT_EXPORT_OPTIONS.includeAudio ?? true,
 	);
 
+	const isConnected = useDriveStore(
+		(state) => state.status?.isConnected ?? false,
+	);
+	const [shouldSend, setShouldSend] = useState(
+		() => localStorage.getItem(SEND_KEY) === "true",
+	);
+	useEffect(() => {
+		if (IS_DESKTOP) void refreshDrive();
+	}, []);
+
 	const handleExport = async () => {
 		if (!activeProject) return;
 
@@ -116,6 +130,14 @@ function ExportPopover({
 				name: activeProject.metadata.name,
 				format,
 			});
+			if (isConnected && shouldSend) {
+				void sendVideo({
+					blob: new Blob([result.buffer], {
+						type: getExportMimeType({ format }),
+					}),
+					name: `${activeProject.metadata.name}.${format}`,
+				});
+			}
 		}
 	};
 
@@ -238,6 +260,21 @@ function ExportPopover({
 												Salvar em
 											</span>
 											<ExportsFolder />
+											{isConnected && (
+												<div className="flex items-center space-x-2 pt-1.5">
+													<Checkbox
+														id="send-to-drive"
+														checked={shouldSend}
+														onCheckedChange={(checked) => {
+															setShouldSend(!!checked);
+															localStorage.setItem(SEND_KEY, String(!!checked));
+														}}
+													/>
+													<Label htmlFor="send-to-drive">
+														Enviar também para o Google Drive
+													</Label>
+												</div>
+											)}
 										</div>
 									)}
 									<Button onClick={handleExport} className="w-full gap-2">

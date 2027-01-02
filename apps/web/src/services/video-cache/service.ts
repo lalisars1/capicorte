@@ -46,14 +46,17 @@ export class VideoCache {
 		file,
 		time,
 		stream = 0,
+		canBeSeeThrough = false,
 	}: {
 		mediaId: string;
 		file: File;
 		time: number;
 		stream?: number;
+		/** Costs more, so it is only for videos that may need it. */
+		canBeSeeThrough?: boolean;
 	}): Promise<WrappedCanvas | null> {
 		const mediaId = getStreamKey({ mediaId: sourceId, stream });
-		await this.ensureSink({ mediaId, file });
+		await this.ensureSink({ mediaId, file, canBeSeeThrough });
 
 		const sinkData = this.sinks.get(mediaId);
 		if (!sinkData) return null;
@@ -264,9 +267,11 @@ export class VideoCache {
 	private async ensureSink({
 		mediaId,
 		file,
+		canBeSeeThrough,
 	}: {
 		mediaId: string;
 		file: File;
+		canBeSeeThrough: boolean;
 	}): Promise<void> {
 		if (this.sinks.has(mediaId)) return;
 
@@ -275,7 +280,11 @@ export class VideoCache {
 			return;
 		}
 
-		const initPromise = this.initializeSink({ mediaId, file });
+		const initPromise = this.initializeSink({
+			mediaId,
+			file,
+			canBeSeeThrough,
+		});
 		this.initPromises.set(mediaId, initPromise);
 
 		try {
@@ -287,9 +296,11 @@ export class VideoCache {
 	private async initializeSink({
 		mediaId,
 		file,
+		canBeSeeThrough,
 	}: {
 		mediaId: string;
 		file: File;
+		canBeSeeThrough: boolean;
 	}): Promise<void> {
 		const input = new Input({
 			source: new BlobSource(file),
@@ -310,6 +321,7 @@ export class VideoCache {
 			const sink = new CanvasSink(videoTrack, {
 				poolSize: 3,
 				fit: "contain",
+				alpha: canBeSeeThrough && (await videoTrack.canBeTransparent()),
 			});
 
 			this.sinks.set(mediaId, {

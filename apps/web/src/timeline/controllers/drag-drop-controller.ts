@@ -1,6 +1,6 @@
 import type { DragEvent } from "react";
 import { toast } from "sonner";
-import { findCuts, type TransitionType } from "@/transitions";
+import { findCuts, type TransitionChoice } from "@/transitions";
 import { NO_CUT_MESSAGE, type TrackCut } from "@/transitions/actions";
 import { processMediaAssets } from "@/media/processing";
 import { showMediaUploadToast } from "@/media/upload-toast";
@@ -62,7 +62,7 @@ export interface DragDropConfig {
 		elementId: string;
 		effectType: string;
 	}) => void;
-	applyTransition: (args: { target: TrackCut; type: TransitionType }) => void;
+	applyTransition: (args: TransitionChoice & { target: TrackCut }) => void;
 }
 
 export interface DragDropConfigRef {
@@ -286,6 +286,7 @@ export class DragDropController {
 				this.config.applyTransition({
 					target: transitionTarget,
 					type: dragData.transitionType,
+					recipe: dragData.recipe,
 				});
 				return;
 			}

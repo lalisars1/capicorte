@@ -38,8 +38,8 @@ export function useTimelineDragDrop({
 		executeCommand: (command) => editor.command.execute({ command }),
 		insertElement: (args) => editor.timeline.insertElement(args),
 		addClipEffect: (args) => editor.timeline.addClipEffect(args),
-		applyTransition: ({ target, type }) =>
-			applyTransition({ editor, targets: [target], type }),
+		applyTransition: ({ target, type, recipe }) =>
+			applyTransition({ editor, targets: [target], type, recipe }),
 	};
 	const configRef = useCommittedRef(config);
 	const [controller] = useState(() => new DragDropController({ configRef }));

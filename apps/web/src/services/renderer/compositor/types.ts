@@ -1,6 +1,7 @@
 import type { BlendMode } from "@/rendering";
 import type { EffectPass } from "@/effects/types";
 import type { MixTransitionType } from "@/transitions";
+import type { TransitionRecipe } from "@/transitions/custom/recipe";
 import type { MixArea } from "../transition-mixer";
 
 export type FrameDescriptor = {
@@ -34,6 +35,7 @@ export type FrameItemDescriptor =
 export type TransitionMixDescriptor = {
 	textureId: string;
 	type: MixTransitionType;
+	recipe?: TransitionRecipe;
 	progress: number;
 	area: MixArea;
 	below: FrameItemDescriptor[];

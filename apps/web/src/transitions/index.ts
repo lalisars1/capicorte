@@ -1,5 +1,6 @@
 import type { ImageElement, TimelineElement, VideoElement } from "@/timeline";
 import { type MediaTime, roundMediaTime, TICKS_PER_SECOND } from "@/wasm";
+import { readRecipe, type TransitionRecipe } from "./custom/recipe";
 import { GL_TRANSITIONS } from "./gl-transitions/shaders";
 
 /** These move, cut or fade each clip on its own. */
@@ -13,7 +14,7 @@ export const LAYER_TRANSITIONS = [
 
 export type LayerTransitionType = (typeof LAYER_TRANSITIONS)[number]["type"];
 /** These mix the pictures of the two clips pixel by pixel. */
-export type MixTransitionType = keyof typeof GL_TRANSITIONS;
+export type MixTransitionType = keyof typeof GL_TRANSITIONS | "custom";
 export type TransitionType = LayerTransitionType | MixTransitionType;
 
 export interface TransitionOption {
@@ -87,12 +88,21 @@ export const TRANSITIONS = TRANSITION_GROUPS.flatMap(({ items }) => items);
 export function isMixTransition(
 	type: TransitionType,
 ): type is MixTransitionType {
-	return Object.hasOwn(GL_TRANSITIONS, type);
+	return type === "custom" || Object.hasOwn(GL_TRANSITIONS, type);
+}
+
+/** A kind of transition. Those of the user carry their own recipe. */
+export interface TransitionChoice {
+	type: TransitionType;
+	/**
+	 * A copy, so a project looks the same on other computers and after the
+	 * original is changed or deleted.
+	 */
+	recipe?: TransitionRecipe;
 }
 
 /** Saved on the clip that comes in. It only plays while the two clips touch. */
-export interface ClipTransition {
-	type: TransitionType;
+export interface ClipTransition extends TransitionChoice {
 	duration: MediaTime;
 }
 
@@ -106,8 +116,7 @@ export interface ClipCut {
 	maxDuration: number;
 }
 
-export interface ActiveTransition extends ClipCut {
-	type: TransitionType;
+export interface ActiveTransition extends ClipCut, TransitionChoice {
 	startTime: number;
 	duration: number;
 }
@@ -120,8 +129,18 @@ const DEFAULT_TRANSITION_DURATION = TICKS_PER_SECOND;
 // a gap smaller than a frame between clips that look joined.
 const MAX_CUT_GAP = TICKS_PER_SECOND / 20;
 
-export function getTransitionName({ type }: { type: TransitionType }): string {
+export function getTransitionName({ type, recipe }: TransitionChoice): string {
+	if (type === "custom") return recipe?.name ?? "";
 	return TRANSITIONS.find((item) => item.type === type)?.name ?? "";
+}
+
+/** Null for what this version does not know. */
+function readChoice({ type, recipe }: TransitionChoice): TransitionChoice | null {
+	if (type === "custom") {
+		const own = readRecipe(recipe);
+		return own && { type, recipe: own };
+	}
+	return TRANSITIONS.some((option) => option.type === type) ? { type } : null;
 }
 
 function isTransitionClip(element: TimelineElement): element is TransitionClip {
@@ -165,15 +184,14 @@ export function findTransitions({
 }): ActiveTransition[] {
 	return findCuts({ elements }).flatMap((cut) => {
 		const saved = cut.incoming.transitionIn;
-		if (!saved || !TRANSITIONS.some(({ type }) => type === saved.type)) {
-			return [];
-		}
+		const choice = saved && readChoice(saved);
+		if (!choice) return [];
 		const duration = clampTransitionDuration({
 			duration: saved.duration,
 			maxDuration: cut.maxDuration,
 		});
 		return [
-			{ ...cut, type: saved.type, duration, startTime: cut.time - duration / 2 },
+			{ ...cut, ...choice, duration, startTime: cut.time - duration / 2 },
 		];
 	});
 }
@@ -194,15 +212,17 @@ export function clampTransitionDuration({
 export function buildTransition({
 	cut,
 	type,
-}: {
-	cut: ClipCut;
-	type: TransitionType;
-}): ClipTransition {
+	recipe,
+}: TransitionChoice & { cut: ClipCut }): ClipTransition {
 	return {
 		type,
+		...(recipe && { recipe }),
 		duration: clampTransitionDuration({
 			duration:
-				cut.incoming.transitionIn?.duration ?? DEFAULT_TRANSITION_DURATION,
+				cut.incoming.transitionIn?.duration ??
+				(recipe?.overlay?.kind === "video"
+					? recipe.overlay.duration * TICKS_PER_SECOND
+					: DEFAULT_TRANSITION_DURATION),
 			maxDuration: cut.maxDuration,
 		}),
 	};

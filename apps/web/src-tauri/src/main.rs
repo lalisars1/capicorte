@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod drive;
 mod exports;
 mod folders;
 mod fonts;
@@ -84,11 +85,13 @@ fn main() {
     }
     #[cfg(target_os = "linux")]
     linux::prepare();
+    folders::adopt_old_folder();
     if !folders::find_projects() {
         return;
     }
     tauri::Builder::default()
         .manage(youtube::Downloads::default())
+        .manage(drive::Drive::default())
         .manage(exports::Exports::default())
         .manage(folders::Picked::default())
         .manage(mcp::Mcp::default())
@@ -96,6 +99,15 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             updater::check_update,
             updater::install_update,
+            drive::drive_status,
+            drive::drive_connect,
+            drive::drive_cancel_connect,
+            drive::drive_disconnect,
+            drive::drive_call,
+            drive::drive_upload_start,
+            drive::drive_upload_write,
+            drive::drive_upload_cancel,
+            drive::drive_read,
             exports::export_start,
             exports::export_write,
             exports::export_finish,

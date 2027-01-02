@@ -286,6 +286,62 @@ class StorageService {
 		);
 	}
 
+	/** As it is kept, to take it to another computer. */
+	async readProjectRecord({
+		id,
+	}: {
+		id: string;
+	}): Promise<SerializedProject | null> {
+		await this.ensureMigrations();
+		return this.projectsAdapter.get(id);
+	}
+
+	async writeProjectRecord({
+		project,
+	}: {
+		project: SerializedProject;
+	}): Promise<void> {
+		const { id } = project.metadata;
+		// The record has its key inside, which a copy must not share
+		const record = { ...project, id };
+		await this.projectsAdapter.set({ key: id, value: record });
+		// It may come from an older version
+		this.migrationsPromise = null;
+	}
+
+	async readMediaRecords({
+		projectId,
+	}: {
+		projectId: string;
+	}): Promise<Array<{ metadata: MediaAssetData; file: File }>> {
+		const { mediaMetadataAdapter, mediaAssetsAdapter } =
+			this.getProjectMediaAdapters({ projectId });
+		const records = await Promise.all(
+			(await mediaMetadataAdapter.getAll()).map(async (metadata) => ({
+				metadata,
+				file: await mediaAssetsAdapter.get(metadata.id),
+			})),
+		);
+		return records.flatMap(({ metadata, file }) =>
+			file ? { metadata, file } : [],
+		);
+	}
+
+	async writeMediaRecord({
+		projectId,
+		metadata,
+		file,
+	}: {
+		projectId: string;
+		metadata: MediaAssetData;
+		file: File;
+	}): Promise<void> {
+		const { mediaMetadataAdapter, mediaAssetsAdapter } =
+			this.getProjectMediaAdapters({ projectId });
+		await mediaAssetsAdapter.set({ key: metadata.id, value: file });
+		await mediaMetadataAdapter.set({ key: metadata.id, value: metadata });
+	}
+
 	async deleteProject({ id }: { id: string }): Promise<void> {
 		await this.projectsAdapter.remove(id);
 	}

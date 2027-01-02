@@ -2,7 +2,7 @@
 
 <img src="apps/web/public/logos/capicorte/icon.svg" alt="Logo do Capicorte: uma capivara com uma claquete" width="96" />
 
-Editor de vídeo gratuito para Windows, em português e com código aberto. Funciona sem login, e seus vídeos ficam no seu computador.
+Editor de vídeo gratuito para Windows, em português e com código aberto. Funciona sem login, e seus vídeos ficam no seu computador, a não ser que você escolha enviá-los para o seu Google Drive.
 
 **[Baixar a versão mais recente](https://github.com/lalisars1/capicorte/releases/latest)**
 
@@ -14,6 +14,7 @@ Editor de vídeo gratuito para Windows, em português e com código aberto. Func
 - Chroma key, para trocar o fundo verde ou azul
 - Textos, adesivos e formas que seguem um objeto no vídeo
 - 29 transições entre clipes: dissolver, zoom rápido, falha digital, cubo, papel rasgado, vidro quebrado e outras
+- Editor de transições: crie as suas com movimento, troca da imagem, efeitos, ritmo e uma imagem ou um vídeo seu por cima, e veja a prévia na hora
 - Troca de resolução (480p a 4K) e de proporção durante a edição
 - Download de vídeos do YouTube, na aba Mídia: seus, livres ou com permissão de uso
 - Camada de áudio nos vídeos, com onda, volume e botão de silenciar
@@ -23,6 +24,7 @@ Editor de vídeo gratuito para Windows, em português e com código aberto. Func
 - Controles de áudio em cada clipe: melhorar a voz com um clique, remover ruído, fade in e fade out, graves, agudos, tom da voz e efeitos
 - 36 modelos de texto: estilos prontos, entradas e textos em movimento
 - Escolha das pastas dos vídeos exportados e dos projetos
+- Google Drive, opcional: guardar projetos, transições e vídeos na sua conta e abrir os projetos em outro computador
 - Adesivos: desenhos, emojis, bandeiras, formas e imagens do Emoji.gg
 - Fontes instaladas no computador e do Google Fonts
 - Controle por IA, desligado por padrão: o Claude e outros programas com MCP podem editar os projetos
@@ -46,6 +48,10 @@ bun run --cwd apps/web build:desktop
 ```
 
 O executável sai em `apps/web/src-tauri/target/release/capicorte.exe`.
+
+### Google Drive
+
+Sem um acesso do Google, o app compila e funciona, só que sem o Google Drive. Para ter essa parte, crie no Google Cloud um cliente OAuth do tipo "App para computador", com a API do Google Drive ativada e só o escopo `drive.file`. Salve o JSON dele em `%USERPROFILE%\.capicorte\google-client.json` antes de compilar. Não coloque esse arquivo no repositório.
 
 ### Publicar uma versão
 

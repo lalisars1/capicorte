@@ -13,7 +13,7 @@ COMO INSTALAR
 BOM SABER
 - Os vídeos exportados vão para a pasta Vídeos/Capicorte.
 - Durante a exportação, não clique fora da janelinha: isso cancela.
-- Os projetos ficam em ~/.local/share/local.opencut.classic
+- Os projetos ficam em ~/.local/share/capicorte
   Apagar essa pasta apaga os projetos.
 - Seus vídeos e áudios não são enviados para a internet. O app usa a internet
   para baixar fontes, para ver no GitHub se há versão nova, nas legendas

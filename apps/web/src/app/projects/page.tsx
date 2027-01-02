@@ -66,7 +66,8 @@ import { DeleteProjectDialog } from "@/project/components/delete-project-dialog"
 import { ProjectInfoDialog } from "@/project/components/project-info-dialog";
 import { RenameProjectDialog } from "@/project/components/rename-project-dialog";
 import { cn } from "@/utils/ui";
-import { getEditorPath } from "@/site/desktop";
+import { DriveButton } from "@/drive/components/drive-button";
+import { getEditorPath, IS_DESKTOP } from "@/site/desktop";
 const formatProjectDuration = ({
 	duration,
 }: {
@@ -183,6 +184,7 @@ function ProjectsHeader() {
 
 				<div className="flex items-center gap-3 md:gap-4">
 					<SearchBar className="hidden md:block" />
+					{IS_DESKTOP && <DriveButton />}
 					<NewProjectButton />
 				</div>
 			</div>

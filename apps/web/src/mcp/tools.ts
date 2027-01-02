@@ -39,10 +39,13 @@ import { computeGroupResize, type GroupResizeMember } from "@/timeline/group-res
 import { hasMotion, removeMotion, startMarking, trackArea, useTrackingStore } from "@/tracking/store";
 import {
 	buildTransition,
+	type TransitionChoice,
 	clampTransitionDuration,
 	findCuts,
 	TRANSITIONS,
 } from "@/transitions";
+import { addOverlayToProject } from "@/transitions/custom/files";
+import { useMyTransitionsStore } from "@/transitions/custom/store";
 import {
 	type MediaTime,
 	mediaTimeFromSeconds,
@@ -56,6 +59,7 @@ import {
 	describeClip,
 	describeMedia,
 	describeOptions,
+	MY_TRANSITION_PREFIX,
 	describeProject,
 	getClipParams,
 	listTracks,
@@ -452,7 +456,8 @@ const tools: Record<string, Tool> = {
 		return describeProject({
 			project,
 			tracks,
-			assets: editor.media.getAssets(),
+			// Without the files that only belong to transitions
+			assets: editor.media.getAssets().filter(({ ephemeral }) => !ephemeral),
 			duration: editor.timeline.getTotalDuration(),
 		});
 	},
@@ -1037,13 +1042,18 @@ const tools: Record<string, Tool> = {
 		});
 	},
 
-	set_transition: ({ editor, input }) => {
+	set_transition: async ({ editor, input }) => {
 		const clip = findClip({ editor, id: input.text("clip_id") });
 		const type = input.text("transition");
 		if (type === "none") {
 			return patchClip({ editor, clip, patch: { transitionIn: undefined } });
 		}
-		const option = TRANSITIONS.find((item) => item.type === type);
+		const recipe = useMyTransitionsStore
+			.getState()
+			.items.find(({ id }) => type === `${MY_TRANSITION_PREFIX}${id}`)?.recipe;
+		const option: TransitionChoice | undefined = recipe
+			? { type: "custom", recipe }
+			: TRANSITIONS.find((item) => item.type === type);
 		if (!option) {
 			throw new ToolError(
 				`Não há transição "${type}". Os tipos são: ${TRANSITIONS.map((item) => item.type).join(", ")}.`,
@@ -1057,7 +1067,12 @@ const tools: Record<string, Tool> = {
 				"Não há um vídeo ou foto encostado antes deste clipe na mesma faixa. Encoste os dois com move_clips.",
 			);
 		}
-		const transition = buildTransition({ cut, type: option.type });
+		await addOverlayToProject({ editor, recipe });
+		const transition = buildTransition({
+			cut,
+			type: option.type,
+			recipe: option.recipe,
+		});
 		const seconds = input.optionalNumber("duration", { min: 0.1, max: 5 });
 		if (seconds !== undefined) {
 			transition.duration = clampTransitionDuration({

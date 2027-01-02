@@ -2,7 +2,13 @@
 
 import { useEffect, useState } from "react";
 
-const DISMISSED_KEY = "opencut-storage-persist-dismissed";
+import { adoptRenamedKey } from "./renamed-key";
+
+const DISMISSED_KEY = "capicorte-storage-persist-dismissed";
+adoptRenamedKey({
+	from: "opencut-storage-persist-dismissed",
+	to: DISMISSED_KEY,
+});
 
 function isFirefox(): boolean {
 	return navigator.userAgent.toLowerCase().includes("firefox");

@@ -7,6 +7,7 @@ import { getBuiltInElementParams, getElementParams } from "@/params/registry";
 import type { TProject } from "@/project/types";
 import type { SceneTracks, TimelineElement, TimelineTrack } from "@/timeline";
 import { TRANSITION_GROUPS } from "@/transitions";
+import { useMyTransitionsStore } from "@/transitions/custom/store";
 import { TICKS_PER_SECOND } from "@/wasm";
 
 export function toSeconds(ticks: number): number {
@@ -75,6 +76,9 @@ export function describeClip({ element }: { element: TimelineElement }) {
 			element.transitionIn && {
 				transition_in: {
 					type: element.transitionIn.type,
+					...(element.transitionIn.recipe && {
+						name: element.transitionIn.recipe.name,
+					}),
 					duration: toSeconds(element.transitionIn.duration),
 				},
 			}),
@@ -154,15 +158,24 @@ function describeParam(param: ParamDefinition) {
 	};
 }
 
+export const MY_TRANSITION_PREFIX = "custom:";
+
 export function describeOptions() {
 	registerDefaultEffects();
 	registerDefaultGraphics();
 	const values = (type: TimelineElement["type"]) =>
 		getBuiltInElementParams({ type }).map(describeParam);
 	return {
-		transitions: TRANSITION_GROUPS.flatMap(({ items }) =>
-			items.map(({ type, name }) => ({ type, name })),
-		),
+		transitions: [
+			...TRANSITION_GROUPS.flatMap(({ items }) =>
+				items.map(({ type, name }) => ({ type, name })),
+			),
+			// The ones that the user made
+			...useMyTransitionsStore.getState().items.map(({ id, recipe }) => ({
+				type: `${MY_TRANSITION_PREFIX}${id}`,
+				name: recipe.name,
+			})),
+		],
 		effects: effectsRegistry.getAll().map(({ type, name, params }) => ({
 			type,
 			name,

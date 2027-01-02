@@ -24,6 +24,8 @@ import {
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ShortcutsDialog } from "@/actions/components/shortcuts-dialog";
+import { DriveDialog } from "@/drive/components/drive-dialog";
+import { Cloud } from "lucide-react";
 import Image from "next/image";
 import { cn } from "@/utils/ui";
 import { IS_DESKTOP } from "@/site/desktop";
@@ -46,7 +48,7 @@ export function EditorHeader() {
 
 function ProjectDropdown() {
 	const [openDialog, setOpenDialog] = useState<
-		"delete" | "rename" | "shortcuts" | null
+		"delete" | "rename" | "shortcuts" | "drive" | null
 	>(null);
 	const [isExiting, setIsExiting] = useState(false);
 	const router = useRouter();
@@ -142,6 +144,15 @@ function ProjectDropdown() {
 						Sair do projeto
 					</DropdownMenuItem>
 
+					{IS_DESKTOP && (
+						<DropdownMenuItem
+							onClick={() => setOpenDialog("drive")}
+							icon={<Cloud />}
+						>
+							Google Drive
+						</DropdownMenuItem>
+					)}
+
 					<DropdownMenuItem
 						onClick={() => setOpenDialog("shortcuts")}
 						icon={<HugeiconsIcon icon={CommandIcon} />}
@@ -162,6 +173,12 @@ function ProjectDropdown() {
 				onConfirm={handleDeleteProject}
 				projectNames={[activeProject?.metadata.name || ""]}
 			/>
+			{IS_DESKTOP && (
+				<DriveDialog
+					isOpen={openDialog === "drive"}
+					onOpenChange={(isOpen) => setOpenDialog(isOpen ? "drive" : null)}
+				/>
+			)}
 			<ShortcutsDialog
 				isOpen={openDialog === "shortcuts"}
 				onOpenChange={(isOpen) => setOpenDialog(isOpen ? "shortcuts" : null)}

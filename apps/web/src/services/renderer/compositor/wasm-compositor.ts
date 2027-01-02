@@ -98,7 +98,7 @@ class WasmCompositor {
 		frame: FrameDescriptor;
 		mix: TransitionMixDescriptor;
 	}) {
-		const { textureId, type, progress, area, below } = mix;
+		const { textureId, type, recipe, progress, area, below } = mix;
 		for (const side of ["from", "to"] as const) {
 			renderFrame({ ...frame, items: [...below, ...mix[side]] });
 			// Only readable until the end of the current task
@@ -106,6 +106,7 @@ class WasmCompositor {
 		}
 		const source = transitionMixer.mix({
 			type,
+			recipe,
 			progress,
 			pictureWidth: frame.width,
 			pictureHeight: frame.height,

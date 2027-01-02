@@ -20,6 +20,8 @@ O QUE TEM NESTA VERSÃO
 - Efeitos em fotos e vídeos: preto e branco, sépia, vinheta, TV antiga e outros.
 - Chroma key, para trocar o fundo verde ou azul por outra imagem ou vídeo.
 - 29 transições entre clipes: dissolver, zoom rápido, falha digital, cubo, papel rasgado, vidro quebrado e outras.
+- Editor de transições: crie as suas com movimento, troca da imagem, efeitos,
+  ritmo e uma imagem ou um vídeo seu por cima, e veja a prévia na hora.
 - Seguir objeto: textos, adesivos e formas acompanham algo que se move no vídeo.
 - Troca de resolução (480p a 4K) e de proporção durante a edição.
 - Download de vídeos do YouTube, na aba Mídia: seus, livres ou com permissão de uso.
@@ -31,6 +33,8 @@ O QUE TEM NESTA VERSÃO
   fade in e fade out, graves, agudos, tom da voz e efeitos como eco e telefone.
 - 36 modelos de texto: estilos prontos, entradas e textos em movimento.
 - Escolha das pastas dos vídeos exportados e dos projetos.
+- Google Drive, opcional: guardar projetos, transições e vídeos na sua conta e abrir os
+  projetos em outro computador.
 - Adesivos: desenhos, emojis, bandeiras, formas e imagens do Emoji.gg.
 - Fontes instaladas no computador e do Google Fonts.
 - Controle por IA, desligado por padrão: o Claude e outros programas com MCP podem editar os projetos.
@@ -41,13 +45,16 @@ BOM SABER
   escolher em Configurações > Pastas.
 - Durante a exportação, não clique fora da janelinha: isso cancela.
 - Os projetos ficam neste computador, em
-  %LOCALAPPDATA%\local.opencut.classic
+  %LOCALAPPDATA%\Capicorte
   ou na pasta que você escolher em Configurações > Pastas.
   Apagar essa pasta apaga os projetos.
-- Seus vídeos e áudios não são enviados para a internet. O app usa a internet
+- Seus vídeos e áudios não são enviados para a internet, a não ser que você
+  conecte o Google Drive e mande salvar lá. O app também usa a internet
   para baixar fontes, para ver no GitHub se há versão nova, nas legendas
   automáticas, para baixar o modelo de transcrição, no download do YouTube e
   na aba do Emoji.gg.
+- O Google Drive guarda uma cópia, não sincroniza sozinho: salve de novo depois
+  de editar. O app só enxerga no Drive os arquivos que ele mesmo criou.
 - O controle por IA vem desligado. Se você ligar, os textos e as imagens que a
   IA pedir vão para o serviço de IA que você conectou.
 - As imagens do Emoji.gg são enviadas por usuários. Veja a licença de cada uma;
@@ -56,7 +63,6 @@ BOM SABER
   páginas oficiais no GitHub, na primeira vez que você busca um vídeo.
   Se os downloads pararem de funcionar, clique em "Atualizar ferramentas".
 - Baixe só vídeos seus, de licença livre ou que você tenha permissão para usar.
-- Projetos criados em versões antigas do OpenCut podem não abrir.
 
 CRÉDITOS E LICENÇAS
 O Capicorte foi feito com base no código aberto do OpenCut Classic, mas não é

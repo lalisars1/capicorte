@@ -23,6 +23,7 @@ import {
 	type ClipTransition,
 	type LayerTransitionType,
 } from "@/transitions";
+import { RECIPE_MODELS } from "@/transitions/custom/recipe";
 import { GL_TRANSITIONS } from "@/transitions/gl-transitions/shaders";
 import { mediaTime, TICKS_PER_SECOND, ZERO_MEDIA_TIME } from "@/wasm";
 
@@ -200,6 +201,37 @@ describe("how the clips look", () => {
 				canvas,
 			}),
 		).toBe(false);
+	});
+});
+
+describe("transitions of the user", () => {
+	const recipe = { ...RECIPE_MODELS[1].values, id: "mine", name: "Minha" };
+	const cutWith = (transitionIn: unknown) => [
+		clip("a", 0, 4),
+		clip("b", 4, 4, transitionIn as ClipTransition),
+	];
+
+	test("carry their recipe to the cut, also when they are changed", () => {
+		const saved = { type: "custom", recipe, duration: seconds(1) };
+		const [found] = findTransitions({ elements: cutWith(saved) });
+		expect(found).toMatchObject({ type: "custom", recipe });
+		expect(buildTransition({ cut: found, type: "custom", recipe })).toEqual({
+			type: "custom",
+			recipe,
+			duration: seconds(1),
+		});
+		// And none stays behind in the other kinds
+		expect(buildTransition({ cut: found, type: "cube" })).toEqual({
+			type: "cube",
+			duration: seconds(1),
+		});
+	});
+
+	test("without a good recipe there is no transition", () => {
+		for (const wrong of [undefined, {}, { ...recipe, name: 3 }]) {
+			const saved = { type: "custom", recipe: wrong, duration: seconds(1) };
+			expect(findTransitions({ elements: cutWith(saved) })).toEqual([]);
+		}
 	});
 });
 

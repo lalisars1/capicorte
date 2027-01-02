@@ -13,6 +13,11 @@ import {
 } from "../transition-look";
 import { effectsRegistry } from "@/effects";
 import { isMixTransition, type MixTransitionType } from "@/transitions";
+import type { MediaAsset } from "@/media/types";
+import { drawOverlay } from "@/transitions/custom/overlay-painter";
+import { loadOverlaySource } from "@/transitions/custom/overlay-source";
+import { loadRecipePicture } from "@/transitions/custom/picture";
+import type { TransitionRecipe } from "@/transitions/custom/recipe";
 import type { CanvasEffectInstance } from "@/effects/types";
 import { BlurBackgroundNode } from "../nodes/blur-background-node";
 import { ColorNode } from "../nodes/color-node";
@@ -258,6 +263,8 @@ type ClipNode = VideoNode | ImageNode;
 
 interface ActiveMix {
 	type: MixTransitionType;
+	recipe?: TransitionRecipe;
+	overlayAsset?: MediaAsset;
 	progress: number;
 	clips: Array<{ node: ClipNode; role: "in" | "out" }>;
 }
@@ -266,17 +273,17 @@ function getActiveMix(node: AnyBaseNode): ActiveMix | null {
 	if (!(node instanceof VideoNode || node instanceof ImageNode)) return null;
 	const active = node.resolved?.transition;
 	if (!active) return null;
-	const { type, role, partner } = active.transition;
+	const { type, recipe, overlayAsset, role, partner } = active.transition;
 	if (!isMixTransition(type)) return null;
 	const clips: ActiveMix["clips"] = [{ node, role }];
 	if (partner instanceof VideoNode || partner instanceof ImageNode) {
 		clips.push({ node: partner, role: role === "in" ? "out" : "in" });
 	}
-	return { type, progress: active.progress, clips };
+	return { type, recipe, overlayAsset, progress: active.progress, clips };
 }
 
 async function collectMix({
-	active: { type, progress, clips },
+	active: { type, recipe, overlayAsset, progress, clips },
 	renderer,
 	path,
 	items,
@@ -317,10 +324,15 @@ async function collectMix({
 	const area = getMixArea({ transforms, canvas: renderer });
 	if (!area) return;
 
+	if (recipe?.swap === "picture" && recipe.picture) {
+		await loadRecipePicture({ picture: recipe.picture });
+	}
+
 	const textureId = `${path}:transition`;
 	mixes.push({
 		textureId,
 		type,
+		recipe,
 		progress,
 		area,
 		below: [...items],
@@ -335,6 +347,88 @@ async function collectMix({
 			centerY: area.y + area.height / 2,
 			width: area.width,
 			height: area.height,
+			rotationDegrees: 0,
+			flipX: false,
+			flipY: false,
+		},
+		opacity: 1,
+		blendMode: "normal",
+		effectPassGroups: [],
+		mask: null,
+	});
+
+	if (recipe && overlayAsset) {
+		await collectOverlay({
+			recipe,
+			asset: overlayAsset,
+			progress,
+			renderer,
+			path,
+			items,
+			textures,
+		});
+	}
+}
+
+/** What passes in front of the two clips, over the whole canvas. */
+async function collectOverlay({
+	recipe: { overlay, direction },
+	asset,
+	progress,
+	renderer: { width, height },
+	path,
+	items,
+	textures,
+}: {
+	recipe: TransitionRecipe;
+	asset: MediaAsset;
+	progress: number;
+	renderer: CanvasRenderer;
+	path: string;
+	items: FrameItemDescriptor[];
+	textures: Map<string, TextureUploadDescriptor>;
+}): Promise<void> {
+	if (!overlay) return;
+	const source = await loadOverlaySource({
+		key: asset.id,
+		file: asset.file,
+		overlay,
+		progress,
+	});
+	if (!source) return;
+
+	const textureId = `${path}:transition-overlay`;
+	textures.set(textureId, {
+		kind: "rendered",
+		id: textureId,
+		// The same picture at the same place needs no new drawing
+		contentHash: JSON.stringify([
+			overlay,
+			direction,
+			source.version,
+			overlay.entrance === "none" ? 0 : progress,
+		]),
+		width,
+		height,
+		draw: (ctx) =>
+			drawOverlay({
+				ctx,
+				overlay,
+				direction,
+				source: source.picture,
+				progress,
+				width,
+				height,
+			}),
+	});
+	items.push({
+		type: "layer",
+		textureId,
+		transform: {
+			centerX: width / 2,
+			centerY: height / 2,
+			width,
+			height,
 			rotationDegrees: 0,
 			flipX: false,
 			flipY: false,

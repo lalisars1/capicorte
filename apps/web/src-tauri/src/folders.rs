@@ -16,6 +16,10 @@ use std::{
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State};
 
+/// The name of the folder of the app.
+const FOLDER: &str = if cfg!(windows) { "Capicorte" } else { "capicorte" };
+/// Its name until version 0.10.0.
+const OLD_FOLDER: &str = "local.opencut.classic";
 const SETTINGS_FILE: &str = "folders.json";
 /// Made inside the chosen folder, which may have other things in it.
 const PROJECTS_FOLDER: &str = "Projetos do Capicorte";
@@ -38,6 +42,8 @@ const CACHES: [&str; 11] = [
 ];
 /// How long the window that was open may take to let go of its files.
 const CLOSE_WAIT: Duration = Duration::from_secs(20);
+/// The same, when an old version closes to open this one.
+const RENAME_WAIT: Duration = Duration::from_secs(10);
 const RETRY: Duration = Duration::from_millis(250);
 
 type Result<T> = std::result::Result<T, String>;
@@ -56,18 +62,76 @@ fn variable(name: &str) -> Option<PathBuf> {
 /// Found without a window, because the bridge to AIs has none. It can be
 /// replaced, so that tests leave the real one alone.
 pub fn data_folder() -> Option<PathBuf> {
-    if let Some(path) =
-        variable("CAPICORTE_DATA_DIR").or_else(|| variable("WEBVIEW2_USER_DATA_FOLDER"))
-    {
-        return Some(path);
-    }
+    chosen_folder().or_else(|| Some(folder_in(&base_folder()?)))
+}
+
+fn chosen_folder() -> Option<PathBuf> {
+    variable("CAPICORTE_DATA_DIR").or_else(|| variable("WEBVIEW2_USER_DATA_FOLDER"))
+}
+
+fn base_folder() -> Option<PathBuf> {
     #[cfg(windows)]
     let base = variable("LOCALAPPDATA")
         .or_else(|| variable("USERPROFILE").map(|home| home.join("AppData").join("Local")));
     #[cfg(not(windows))]
     let base = variable("XDG_DATA_HOME")
         .or_else(|| variable("HOME").map(|home| home.join(".local").join("share")));
-    Some(base?.join("local.opencut.classic"))
+    base
+}
+
+/// The old folder stays in use until it gets its new name.
+fn folder_in(base: &Path) -> PathBuf {
+    let (new, old) = (base.join(FOLDER), base.join(OLD_FOLDER));
+    let is_used = has_projects(&new) || new.join(SETTINGS_FILE).exists();
+    match !is_used && old.is_dir() {
+        true => old,
+        false => new,
+    }
+}
+
+/// Gives the folder of older versions its new name. If it is in use, the app
+/// goes on with it as it is and tries again the next time.
+pub fn adopt_old_folder() {
+    if chosen_folder().is_some() {
+        return;
+    }
+    if let Some(Err(error)) = base_folder().map(|base| rename_old_folder(&base, RENAME_WAIT)) {
+        eprintln!("Could not rename the folder of the app: {error}");
+    }
+}
+
+fn rename_old_folder(base: &Path, patience: Duration) -> io::Result<()> {
+    let (new, old) = (base.join(FOLDER), base.join(OLD_FOLDER));
+    if folder_in(base) != old {
+        return Ok(());
+    }
+    if new.exists() {
+        // Fails if there is anything in it
+        fs::remove_dir(&new)?;
+    }
+    let start = Instant::now();
+    loop {
+        match fs::rename(&old, &new) {
+            Err(error)
+                if matches!(error.raw_os_error(), Some(5 | 32 | 33))
+                    && start.elapsed() < patience =>
+            {
+                thread::sleep(RETRY);
+            }
+            result => return result,
+        }
+    }
+}
+
+/// A saved path into the old folder, now that it has another name.
+fn renamed(path: PathBuf, base: &Path) -> PathBuf {
+    let old = base.join(OLD_FOLDER);
+    match path.strip_prefix(&old) {
+        // Joining nothing would leave a slash at the end
+        Ok(rest) if rest.as_os_str().is_empty() && !old.exists() => base.join(FOLDER),
+        Ok(rest) if !old.exists() => base.join(FOLDER).join(rest),
+        _ => path,
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -94,10 +158,25 @@ struct Settings {
 
 impl Settings {
     fn load() -> Self {
-        data_folder()
+        let settings: Self = data_folder()
             .and_then(|folder| fs::read(folder.join(SETTINGS_FILE)).ok())
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .unwrap_or_default()
+            .unwrap_or_default();
+        match base_folder() {
+            Some(base) => settings.with_new_name(&base),
+            None => settings,
+        }
+    }
+
+    fn with_new_name(mut self, base: &Path) -> Self {
+        let rename = |path: PathBuf| renamed(path, base);
+        self.exports = self.exports.map(rename);
+        self.projects = self.projects.map(rename);
+        self.previous = self.previous.into_iter().map(rename).collect();
+        if let Some(next) = &mut self.next {
+            next.to = next.to.take().map(rename);
+        }
+        self
     }
 
     /// Never leaves half a file, which would hide where the projects are.
@@ -126,11 +205,11 @@ fn has_projects(folder: &Path) -> bool {
     folder.join(PROFILE).is_dir()
 }
 
-/// The folder for the browser, when it is not the usual one.
+/// The folder for the browser.
 pub fn profile_folder() -> Option<PathBuf> {
     Settings::load()
         .projects
-        .or_else(|| variable("CAPICORTE_DATA_DIR"))
+        .or_else(data_folder)
 }
 
 /// Opening without the projects would look like they were lost, so the user
@@ -623,6 +702,53 @@ mod tests {
     fn write(path: PathBuf, text: &str) {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, text).unwrap();
+    }
+
+    #[test]
+    fn the_old_folder_gets_the_new_name() {
+        let base = temporary("rename");
+        let (new, old) = (base.join(FOLDER), base.join(OLD_FOLDER));
+        assert_eq!(folder_in(&base), new);
+        rename_old_folder(&base, Duration::ZERO).unwrap();
+        assert!(!new.exists());
+
+        write(old.join(PROFILE).join("project"), "mine");
+        fs::create_dir(&new).unwrap();
+        assert_eq!(folder_in(&base), old);
+        let settings = Settings {
+            projects: Some(old.join("x")),
+            previous: vec![old.clone(), base.join("other")],
+            ..Default::default()
+        };
+        rename_old_folder(&base, Duration::ZERO).unwrap();
+        assert!(!old.exists());
+        assert_eq!(folder_in(&base), new);
+        assert_eq!(fs::read_to_string(new.join(PROFILE).join("project")).unwrap(), "mine");
+        let settings = settings.with_new_name(&base);
+        assert_eq!(settings.projects, Some(new.join("x")));
+        assert_eq!(settings.previous, [new.clone(), base.join("other")]);
+
+        // An old version that is opened again does not hide the projects
+        write(old.join(PROFILE).join("project"), "empty");
+        rename_old_folder(&base, Duration::ZERO).unwrap();
+        assert_eq!(folder_in(&base), new);
+        assert_eq!(fs::read_to_string(new.join(PROFILE).join("project")).unwrap(), "mine");
+        fs::remove_dir_all(base).unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_folder_in_use_keeps_working_with_its_old_name() {
+        let base = temporary("rename-busy");
+        let old = base.join(OLD_FOLDER);
+        write(old.join(PROFILE).join("project"), "mine");
+        let open = fs::File::open(old.join(PROFILE).join("project")).unwrap();
+        assert!(rename_old_folder(&base, Duration::ZERO).is_err());
+        assert_eq!(folder_in(&base), old);
+        drop(open);
+        rename_old_folder(&base, Duration::ZERO).unwrap();
+        assert_eq!(folder_in(&base), base.join(FOLDER));
+        fs::remove_dir_all(base).unwrap();
     }
 
     #[test]

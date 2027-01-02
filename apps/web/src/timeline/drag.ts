@@ -1,6 +1,6 @@
 import type { MaskableElement, VisualElement } from "./types";
 import type { ParamValues } from "@/params";
-import type { TransitionType } from "@/transitions";
+import type { TransitionChoice, TransitionType } from "@/transitions";
 
 interface BaseDragData {
 	id: string;
@@ -41,6 +41,7 @@ export interface EffectDragData extends BaseDragData {
 export interface TransitionDragData extends BaseDragData {
 	type: "transition";
 	transitionType: TransitionType;
+	recipe?: TransitionChoice["recipe"];
 }
 
 export type TimelineDragData =

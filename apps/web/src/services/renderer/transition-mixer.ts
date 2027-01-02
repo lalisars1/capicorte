@@ -1,4 +1,12 @@
 import type { MixTransitionType } from "@/transitions";
+import { getRecipePicture } from "@/transitions/custom/picture";
+import type { TransitionRecipe } from "@/transitions/custom/recipe";
+import {
+	getRecipeUniforms,
+	RECIPE_SHADER,
+	RECIPE_UNIFORMS,
+	type RecipeUniform,
+} from "@/transitions/custom/shader";
 import { GL_TRANSITIONS } from "@/transitions/gl-transitions/shaders";
 
 /** A rectangle in whole pixels, measured from the top left corner. */
@@ -12,6 +20,8 @@ export interface MixArea {
 export type MixSide = "from" | "to";
 
 const SIDES: MixSide[] = ["from", "to"];
+/** The texture that says where a transition of the user starts. */
+const ORDER_UNIT = SIDES.length;
 
 const VERTEX_SOURCE = `
 attribute vec2 position;
@@ -48,11 +58,19 @@ interface MixProgram {
 		"fromPicture" | "toPicture" | "pictureSize" | "pictureArea" | "progress" | "ratio",
 		WebGLUniformLocation | null
 	>;
+	/** Only in the program that draws the transitions of the user. */
+	recipeUniforms: RecipeLocations | null;
 }
+
+type RecipeLocations = Record<
+	RecipeUniform | "orderPicture",
+	WebGLUniformLocation | null
+>;
 
 interface MixContext {
 	gl: WebGL2RenderingContext;
 	textures: Record<MixSide, WebGLTexture>;
+	order: { texture: WebGLTexture; source: OffscreenCanvas | null };
 	/** Handed to the graphics card, which may still be compiling them. */
 	started: Map<MixTransitionType, WebGLProgram>;
 	programs: Map<MixTransitionType, MixProgram>;
@@ -86,12 +104,15 @@ class TransitionMixer {
 	/** The canvas is reused, so it must be read before the next call. */
 	mix({
 		type,
+		recipe,
 		progress,
 		pictureWidth,
 		pictureHeight,
 		area,
 	}: {
 		type: MixTransitionType;
+		/** Needed by "custom". Its picture must be loaded already. */
+		recipe?: TransitionRecipe;
 		progress: number;
 		pictureWidth: number;
 		pictureHeight: number;
@@ -104,7 +125,10 @@ class TransitionMixer {
 		if (canvas.width !== area.width) canvas.width = area.width;
 		if (canvas.height !== area.height) canvas.height = area.height;
 
-		const { program, uniforms } = getProgram({ context, type });
+		const { program, uniforms, recipeUniforms } = getProgram({
+			context,
+			type,
+		});
 		gl.viewport(0, 0, area.width, area.height);
 		gl.useProgram(program);
 		gl.uniform1i(uniforms.fromPicture, SIDES.indexOf("from"));
@@ -117,7 +141,12 @@ class TransitionMixer {
 			area.width,
 			area.height,
 		);
-		gl.uniform1f(uniforms.progress, progress);
+		gl.uniform1f(
+			uniforms.progress,
+			recipe && recipeUniforms
+				? applyRecipe({ context, recipeUniforms, recipe, progress })
+				: progress,
+		);
 		gl.uniform1f(uniforms.ratio, area.width / area.height);
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
 		return canvas;
@@ -149,6 +178,52 @@ class TransitionMixer {
 	}
 }
 
+/** Returns how much of the change is done at this moment. */
+function applyRecipe({
+	context: { gl, order },
+	recipeUniforms,
+	recipe,
+	progress,
+}: {
+	context: MixContext;
+	recipeUniforms: RecipeLocations;
+	recipe: TransitionRecipe;
+	progress: number;
+}): number {
+	const picture =
+		recipe.swap === "picture"
+			? getRecipePicture({ picture: recipe.picture })
+			: null;
+	gl.activeTexture(gl.TEXTURE0 + ORDER_UNIT);
+	gl.bindTexture(gl.TEXTURE_2D, order.texture);
+	if (picture && order.source !== picture) {
+		gl.texImage2D(
+			gl.TEXTURE_2D,
+			0,
+			gl.RGBA,
+			gl.RGBA,
+			gl.UNSIGNED_BYTE,
+			picture,
+		);
+		order.source = picture;
+	}
+	gl.uniform1i(recipeUniforms.orderPicture, ORDER_UNIT);
+
+	const { done, values } = getRecipeUniforms({
+		recipe,
+		progress,
+		hasPicture: picture !== null,
+	});
+	for (const name of RECIPE_UNIFORMS) {
+		const value = values[name];
+		const location = recipeUniforms[name];
+		if (value.length === 3) gl.uniform3fv(location, value);
+		else if (value.length === 2) gl.uniform2fv(location, value);
+		else gl.uniform1fv(location, value);
+	}
+	return done;
+}
+
 const MIX_ERROR = "Não foi possível desenhar a transição";
 
 function createContext({ canvas }: { canvas: OffscreenCanvas }): MixContext {
@@ -173,6 +248,7 @@ function createContext({ canvas }: { canvas: OffscreenCanvas }): MixContext {
 	return {
 		gl,
 		textures: { from: createTexture({ gl }), to: createTexture({ gl }) },
+		order: { texture: createTexture({ gl }), source: null },
 		started: new Map(),
 		programs: new Map(),
 	};
@@ -188,6 +264,10 @@ function createTexture({ gl }: { gl: WebGL2RenderingContext }): WebGLTexture {
 	return texture;
 }
 
+function getShader({ type }: { type: MixTransitionType }): string {
+	return type === "custom" ? RECIPE_SHADER : GL_TRANSITIONS[type];
+}
+
 function startProgram({
 	context: { gl, started },
 	type,
@@ -201,7 +281,7 @@ function startProgram({
 	const program = gl.createProgram();
 	const sources = [
 		[gl.VERTEX_SHADER, VERTEX_SOURCE],
-		[gl.FRAGMENT_SHADER, HEADER + GL_TRANSITIONS[type] + FOOTER],
+		[gl.FRAGMENT_SHADER, HEADER + getShader({ type }) + FOOTER],
 	] as const;
 	for (const [kind, source] of sources) {
 		const shader = gl.createShader(kind);
@@ -244,9 +324,20 @@ function getProgram({
 			progress: locate("progress"),
 			ratio: locate("ratio"),
 		},
+		recipeUniforms: type === "custom" ? locateRecipe({ locate }) : null,
 	};
 	programs.set(type, created);
 	return created;
+}
+
+function locateRecipe({
+	locate,
+}: {
+	locate: (name: string) => WebGLUniformLocation | null;
+}): RecipeLocations {
+	return Object.fromEntries(
+		["orderPicture", ...RECIPE_UNIFORMS].map((name) => [name, locate(name)]),
+	) as RecipeLocations;
 }
 
 export const transitionMixer = new TransitionMixer();

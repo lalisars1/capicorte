@@ -24,6 +24,7 @@ import { type ClipSound, prepareClipSound } from "@/media/clip-sound/cache";
 import { mediaSupportsAudio } from "@/media/media-utils";
 import { getSourceTimeAtClipTime, renderRetimedBuffer } from "@/retime";
 import { Input, ALL_FORMATS, BlobSource, AudioBufferSink } from "mediabunny";
+import { withTransitionSounds } from "@/transitions/custom/sounds";
 import { TICKS_PER_SECOND } from "@/wasm";
 import {
 	computeRmsBuckets,
@@ -98,12 +99,13 @@ export interface AudibleElementCandidate {
 }
 
 export function collectAudibleCandidates({
-	tracks,
+	tracks: givenTracks,
 	mediaAssets,
 }: {
 	tracks: SceneTracks;
 	mediaAssets: MediaAsset[];
 }): AudibleElementCandidate[] {
+	const tracks = withTransitionSounds({ tracks: givenTracks, mediaAssets });
 	const allTracks = [...tracks.overlay, tracks.main, ...tracks.audio];
 	const mediaMap = new Map(mediaAssets.map((a) => [a.id, a]));
 	const candidates: AudibleElementCandidate[] = [];
@@ -497,12 +499,13 @@ function collectMediaAudioClip({
 }
 
 export async function collectAudioMixSources({
-	tracks,
+	tracks: givenTracks,
 	mediaAssets,
 }: {
 	tracks: SceneTracks;
 	mediaAssets: MediaAsset[];
 }): Promise<AudioMixSource[]> {
+	const tracks = withTransitionSounds({ tracks: givenTracks, mediaAssets });
 	const orderedTracks = [...tracks.overlay, tracks.main, ...tracks.audio];
 	const audioMixSources: AudioMixSource[] = [];
 	const mediaMap = new Map<string, MediaAsset>(
@@ -560,12 +563,13 @@ export async function collectAudioMixSources({
 }
 
 export async function collectAudioClips({
-	tracks,
+	tracks: givenTracks,
 	mediaAssets,
 }: {
 	tracks: SceneTracks;
 	mediaAssets: MediaAsset[];
 }): Promise<AudioClipSource[]> {
+	const tracks = withTransitionSounds({ tracks: givenTracks, mediaAssets });
 	const orderedTracks = [...tracks.overlay, tracks.main, ...tracks.audio];
 	const clips: AudioClipSource[] = [];
 	const mediaMap = new Map<string, MediaAsset>(

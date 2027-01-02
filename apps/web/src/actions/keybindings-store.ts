@@ -13,7 +13,11 @@ import type {
 	ShortcutKey,
 } from "@/actions/keybinding";
 import { isKey } from "@/actions/keybinding";
+import { adoptRenamedKey } from "@/services/storage/renamed-key";
 import { runMigrations, CURRENT_VERSION } from "./keybindings/migrations";
+
+const STORAGE_KEY = "capicorte-keybindings";
+adoptRenamedKey({ from: "opencut-keybindings", to: STORAGE_KEY });
 
 export interface KeybindingConflict {
 	key: ShortcutKey;
@@ -180,7 +184,7 @@ export const useKeybindingsStore = create<KeybindingsState>()(
 			getKeybindingString: (ev) => generateKeybindingString(ev),
 		}),
 		{
-			name: "opencut-keybindings",
+			name: STORAGE_KEY,
 			version: CURRENT_VERSION,
 			partialize: (state): PersistedState => ({
 				keybindings: Object.fromEntries(state.keybindings),

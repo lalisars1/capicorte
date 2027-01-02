@@ -1,5 +1,6 @@
 import type { SceneTracks, TimelineElement, TimelineTrack } from "@/timeline";
 import { findTransitions } from "@/transitions";
+import { getTransitionAssetId } from "@/transitions/custom/files";
 import type { NodeTransition, VisualNode } from "./nodes/visual-node";
 import type { MediaAsset } from "@/media/types";
 import { RootNode } from "./nodes/root-node";
@@ -42,17 +43,28 @@ interface TrackTransitions {
 function getTrackTransitions({
 	elements,
 	isMainTrack,
+	mediaMap,
 }: {
 	elements: TimelineElement[];
 	isMainTrack: boolean;
+	mediaMap: Map<string, MediaAsset>;
 }): TrackTransitions {
 	const byElement = new Map<string, NodeTransition[]>();
 	const streams = new Map<string, number>();
 	const pairs: Array<{ elementId: string; side: NodeTransition }> = [];
 
 	for (const found of findTransitions({ elements })) {
-		const { type, startTime, duration, outgoing, incoming } = found;
-		const base = { type, startTime, duration, partner: null, isMainTrack };
+		const { type, recipe, startTime, duration, outgoing, incoming } = found;
+		const overlay = recipe?.overlay;
+		const base = {
+			type,
+			overlayAsset: overlay && mediaMap.get(getTransitionAssetId(overlay)),
+			...(recipe && { recipe }),
+			startTime,
+			duration,
+			partner: null,
+			isMainTrack,
+		};
 		const sides = [
 			{ element: outgoing, other: incoming, role: "out" as const },
 			{ element: incoming, other: outgoing, role: "in" as const },
@@ -98,6 +110,7 @@ function buildTrackNodes({
 		const { byElement, streams, link } = getTrackTransitions({
 			elements,
 			isMainTrack: track.id === mainTrackId,
+			mediaMap,
 		});
 		const clipNodes = new Map<string, VisualNode>();
 
@@ -245,6 +258,7 @@ function buildBlurBackgroundNodes({
 	const { byElement, streams } = getTrackTransitions({
 		elements,
 		isMainTrack: true,
+		mediaMap,
 	});
 
 	for (const element of elements) {

@@ -7,6 +7,7 @@ import { EditorCore } from "@/core";
 import { McpConnection } from "@/mcp/components/mcp-connection";
 import { DEFAULT_LOGO_URL } from "@/site/brand";
 import { cn } from "@/utils/ui";
+import { CloseQuestion, isDriveBusy } from "./close-question";
 
 /** The part of Tauri's window API that the app uses. */
 interface AppWindow {
@@ -15,7 +16,10 @@ interface AppWindow {
 	close(): Promise<void>;
 	isMaximized(): Promise<boolean>;
 	onResized(handler: () => void): Promise<() => void>;
-	onCloseRequested(handler: () => Promise<void>): Promise<() => void>;
+	onCloseRequested(
+		handler: (event: { preventDefault(): void }) => Promise<void>,
+	): Promise<() => void>;
+	destroy(): Promise<void>;
 }
 
 declare global {
@@ -26,6 +30,7 @@ declare global {
 				invoke<T>(
 					command: string,
 					args?: Record<string, unknown> | Uint8Array,
+					options?: { headers: Record<string, string> },
 				): Promise<T>;
 				Channel: new <T>() => { onmessage: (message: T) => void };
 			};
@@ -57,6 +62,7 @@ export async function savePendingEdits(): Promise<void> {
 
 export function TitleBar() {
 	const [isMaximized, setIsMaximized] = useState(false);
+	const [isAskingToClose, setIsAskingToClose] = useState(false);
 
 	useEffect(() => {
 		const appWindow = getAppWindow();
@@ -65,7 +71,14 @@ export function TitleBar() {
 		update();
 		const listeners = [
 			appWindow.onResized(update),
-			appWindow.onCloseRequested(savePendingEdits),
+			appWindow.onCloseRequested(async (event) => {
+				if (isDriveBusy()) {
+					event.preventDefault();
+					setIsAskingToClose(true);
+					return;
+				}
+				await savePendingEdits();
+			}),
 		];
 		return () => {
 			for (const listener of listeners) void listener.then((stop) => stop());
@@ -88,6 +101,13 @@ export function TitleBar() {
 				<span className="text-xs font-semibold tracking-tight">Capicorte</span>
 			</div>
 			<McpConnection />
+			<CloseQuestion
+				isOpen={isAskingToClose}
+				onOpenChange={setIsAskingToClose}
+				onClose={() =>
+					void savePendingEdits().finally(() => getAppWindow()?.destroy())
+				}
+			/>
 			<div className="ml-auto flex h-full">
 				<WindowButton
 					label="Minimizar"

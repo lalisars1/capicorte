@@ -29,6 +29,7 @@ import { DEFAULTS } from "@/timeline/defaults";
 import { getElementFontFamilies } from "@/timeline/element-utils";
 import { getRaisedProjectFpsForImportedMedia } from "@/fps/utils";
 import type { MediaAsset } from "@/media/types";
+import { removeUnusedOverlays } from "@/transitions/custom/files";
 
 export interface MigrationState {
 	isMigrating: boolean;
@@ -155,6 +156,9 @@ export class ProjectManager {
 			}
 
 			await this.editor.media.loadProjectMedia({ projectId: id });
+			await removeUnusedOverlays({ editor: this.editor, projectId: id }).catch(
+				(error) => console.warn("Could not remove unused files:", error),
+			);
 
 			await loadFonts({
 				families: [

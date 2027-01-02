@@ -7,11 +7,11 @@ import type {
 import type { Mask } from "@/masks/types";
 import type { BlendMode, Transform } from "@/rendering";
 import type { RetimeConfig, VisualElement } from "@/timeline";
-import type { TransitionType } from "@/transitions";
+import type { TransitionChoice } from "@/transitions";
+import type { MediaAsset } from "@/media/types";
 import type { TransitionRole } from "../transition-look";
 
-export interface NodeTransition {
-	type: TransitionType;
+export interface NodeTransition extends TransitionChoice {
 	role: TransitionRole;
 	startTime: number;
 	duration: number;
@@ -19,6 +19,8 @@ export interface NodeTransition {
 	partner: VisualNode | null;
 	/** On the main track, darkening covers the whole canvas. */
 	isMainTrack: boolean;
+	/** The file that passes in front of the clips. */
+	overlayAsset?: MediaAsset;
 }
 
 export interface ResolvedTransition {

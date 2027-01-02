@@ -1,10 +1,12 @@
+import { toast } from "sonner";
 import type { EditorCore } from "@/core";
 import {
 	buildTransition,
 	findCuts,
 	type ClipCut,
-	type TransitionType,
+	type TransitionChoice,
 } from "@/transitions";
+import { addOverlayToProject } from "@/transitions/custom/files";
 
 export interface TrackCut {
 	trackId: string;
@@ -15,16 +17,21 @@ export function applyTransition({
 	editor,
 	targets,
 	type,
-}: {
+	recipe,
+}: TransitionChoice & {
 	editor: EditorCore;
 	targets: TrackCut[];
-	type: TransitionType;
 }): void {
+	// What goes in front shows as soon as its file is in the project
+	void addOverlayToProject({ editor, recipe }).catch((error) => {
+		console.error("Could not add the file of a transition:", error);
+		toast.error("Não foi possível pôr o arquivo da transição no projeto");
+	});
 	editor.timeline.updateElements({
 		updates: targets.map(({ trackId, cut }) => ({
 			trackId,
 			elementId: cut.incoming.id,
-			patch: { transitionIn: buildTransition({ cut, type }) },
+			patch: { transitionIn: buildTransition({ cut, type, recipe }) },
 		})),
 	});
 }
