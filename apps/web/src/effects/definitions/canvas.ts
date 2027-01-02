@@ -34,6 +34,8 @@ function defineCanvasEffect({
 	keywords: string[];
 	params?: ParamDefinition[];
 	canvas: CanvasEffect;
+	clipHint?: string;
+	drawSample?: EffectDefinition["drawSample"];
 }): EffectDefinition {
 	return { ...definition, params, renderer: { passes: [] } };
 }
@@ -115,7 +117,57 @@ const scanLines: NonNullable<CanvasEffect["overlay"]> = ({
 	}
 };
 
+/** A round picture, still with the green on one side and without it on the other. */
+const drawKeySample: NonNullable<EffectDefinition["drawSample"]> = ({
+	ctx,
+	picture,
+	size,
+}) => {
+	ctx.fillStyle = "#00b140";
+	ctx.fillRect(0, 0, size / 2, size);
+	const square = size / 10;
+	for (let x = size / 2; x < size; x += square) {
+		for (let y = 0; y < size; y += square) {
+			const isDark = Math.round((x + y) / square) % 2 === 0;
+			ctx.fillStyle = isDark ? "#999999" : "#dddddd";
+			ctx.fillRect(x, y, square, square);
+		}
+	}
+	ctx.save();
+	ctx.beginPath();
+	ctx.arc(size / 2, size / 2, size * 0.34, 0, Math.PI * 2);
+	ctx.clip();
+	ctx.drawImage(picture, 0, 0, size, size);
+	ctx.restore();
+};
+
 export const canvasEffectDefinitions: EffectDefinition[] = [
+	defineCanvasEffect({
+		type: "chroma-key",
+		name: "Chroma key",
+		keywords: ["fundo verde", "tela verde", "green screen", "croma", "remover fundo"],
+		clipHint: "Selecione primeiro o vídeo ou a foto com fundo verde",
+		params: [
+			{
+				key: "color",
+				label: "Cor do fundo",
+				type: "color",
+				default: "#00ff00",
+			},
+			percent({ value: 70 }),
+			percent({ key: "softness", label: "Suavidade", value: 30 }),
+			percent({ key: "spill", label: "Tirar reflexo da cor", value: 80 }),
+		],
+		canvas: {
+			key: ({ effectParams }) => ({
+				color: String(effectParams.color),
+				strength: amount(effectParams),
+				softness: amount(effectParams, "softness"),
+				spill: amount(effectParams, "spill"),
+			}),
+		},
+		drawSample: drawKeySample,
+	}),
 	defineCanvasEffect({
 		type: "color-adjust",
 		name: "Ajuste de cor",

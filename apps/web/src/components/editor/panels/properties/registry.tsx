@@ -21,12 +21,15 @@ import {
 	MusicNote03Icon,
 	MagicWand05Icon,
 	DashboardSpeed02Icon,
+	CenterFocusIcon,
 } from "@hugeicons/core-free-icons";
 import { ElementParamsTab } from "./components/element-params-tab";
 import { ClipEffectsTab, StandaloneEffectTab } from "@/effects/components/effects-tab";
 import { MasksTab } from "@/masks/components/masks-tab";
 import { SpeedTab } from "@/speed/components/speed-tab";
 import { GraphicTab } from "@/graphics/components/graphic-tab";
+import { TrackingTab } from "@/tracking/components/tracking-tab";
+import type { FollowingElement } from "@/tracking/store";
 import { OcShapesIcon } from "@/components/icons";
 
 const TRANSFORM_PARAM_KEYS = [
@@ -176,6 +179,21 @@ function buildClipEffectsTab({
 	};
 }
 
+function buildTrackingTab({
+	element,
+}: {
+	element: FollowingElement;
+}): PropertiesTabDef {
+	return {
+		id: "tracking",
+		label: "Seguir objeto",
+		icon: <HugeiconsIcon icon={CenterFocusIcon} size={16} />,
+		content: ({ trackId }) => (
+			<TrackingTab element={element} trackId={trackId} />
+		),
+	};
+}
+
 function buildTextTab({ element }: { element: TextElement }): PropertiesTabDef {
 	return {
 		id: "text",
@@ -230,6 +248,7 @@ function getTextConfig({
 		tabs: [
 			buildTextTab({ element }),
 			buildTransformTab({ element }),
+			buildTrackingTab({ element }),
 			buildBlendingTab({ element }),
 		],
 	};
@@ -281,6 +300,7 @@ function getStickerConfig({
 		defaultTab: "transform",
 		tabs: [
 			buildTransformTab({ element }),
+			buildTrackingTab({ element }),
 			buildBlendingTab({ element }),
 			buildClipEffectsTab({ element }),
 		],
@@ -297,6 +317,7 @@ function getGraphicConfig({
 		tabs: [
 			buildGraphicTab({ element }),
 			buildTransformTab({ element }),
+			buildTrackingTab({ element }),
 			buildBlendingTab({ element }),
 			buildMasksTab({ element }),
 			buildClipEffectsTab({ element }),

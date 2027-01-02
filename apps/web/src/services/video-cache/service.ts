@@ -5,6 +5,7 @@ import {
 	CanvasSink,
 	type WrappedCanvas,
 } from "mediabunny";
+import { setPictureVersion } from "./picture-version";
 
 interface VideoSinkData {
 	input: Input;
@@ -75,7 +76,11 @@ export class VideoCache {
 			mediaId,
 			current.catch(() => {}),
 		);
-		return current;
+		const frame = await current;
+		if (frame) {
+			setPictureVersion({ canvas: frame.canvas, version: frame.timestamp });
+		}
+		return frame;
 	}
 
 	private async resolveFrame({

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import type {
 	ParamDefinition,
 	NumberParamDefinition,
@@ -12,6 +13,7 @@ import {
 } from "@/utils/math";
 import { SectionField } from "@/components/section";
 import { NumberField } from "@/components/ui/number-field";
+import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { ColorPicker } from "@/components/ui/color-picker";
 import {
@@ -30,12 +32,15 @@ export function PropertyParamField({
 	value,
 	onPreview,
 	onCommit,
+	onPickingChange,
 	keyframe,
 }: {
 	param: ParamDefinition;
 	value: ParamValue;
 	onPreview: (value: ParamValue) => void;
 	onCommit: () => void;
+	/** Tells when a color is being picked from the screen. */
+	onPickingChange?: (isPicking: boolean) => void;
 	keyframe?: {
 		isActive: boolean;
 		isDisabled: boolean;
@@ -61,6 +66,7 @@ export function PropertyParamField({
 				value={value}
 				onPreview={onPreview}
 				onCommit={onCommit}
+				onPickingChange={onPickingChange}
 			/>
 		</SectionField>
 	);
@@ -71,11 +77,13 @@ function ParamInput({
 	value,
 	onPreview,
 	onCommit,
+	onPickingChange,
 }: {
 	param: ParamDefinition;
 	value: ParamValue;
 	onPreview: (value: ParamValue) => void;
 	onCommit: () => void;
+	onPickingChange?: (isPicking: boolean) => void;
 }) {
 	if (param.type === "number") {
 		return (
@@ -128,6 +136,7 @@ function ParamInput({
 			<ColorPicker
 				value={String(value).replace(/^#/, "").toUpperCase()}
 				onChange={(color) => onPreview(`#${color}`)}
+				onPickingChange={onPickingChange}
 				onChangeEnd={(color) => {
 					onPreview(`#${color}`);
 					onCommit();
@@ -172,7 +181,9 @@ function NumberParamField({
 	onCommit: () => void;
 }) {
 	const { min, max, step, displayMultiplier = 1 } = param;
-	const displayValue = value * displayMultiplier;
+	// Some panels only pass the new value on after the commit
+	const [draggedValue, setDraggedValue] = useState<number | null>(null);
+	const displayValue = draggedValue ?? value * displayMultiplier;
 	const clampDisplayValue = (nextDisplayValue: number) =>
 		Math.max(
 			min,
@@ -184,6 +195,16 @@ function NumberParamField({
 			snapToStep({ value: displayVal, step }),
 		);
 		onPreview(clamped / displayMultiplier);
+	};
+
+	const dragTo = (nextValue: number) => {
+		setDraggedValue(clampDisplayValue(snapToStep({ value: nextValue, step })));
+		previewFromDisplay(nextValue);
+	};
+
+	const finishDrag = () => {
+		onCommit();
+		setDraggedValue(null);
 	};
 
 	const maxFractionDigits = getFractionDigitsForStep({ step });
@@ -207,18 +228,48 @@ function NumberParamField({
 		onCommit();
 	};
 
-	return (
+	const field = (
 		<NumberField
-			icon={param.shortLabel}
+			icon={param.shortLabel ?? (max === undefined ? undefined : null)}
 			value={draft.displayValue}
-			dragSensitivity="slow"
+			dragStep={step}
 			isDefault={value === param.default}
 			onFocus={draft.onFocus}
 			onChange={draft.onChange}
 			onBlur={draft.onBlur}
-			onScrub={previewFromDisplay}
-			onScrubEnd={onCommit}
+			onScrub={dragTo}
+			onScrubEnd={finishDrag}
 			onReset={handleReset}
 		/>
+	);
+	// A slider needs both ends
+	if (max === undefined) return field;
+
+	return (
+		<div className="flex items-center gap-3">
+			{/* Effects can be dragged to sort them, which must not start here */}
+			<div
+				className="min-w-0 flex-1"
+				draggable
+				onDragStart={(event) => {
+					event.preventDefault();
+					event.stopPropagation();
+				}}
+			>
+				<Slider
+					aria-label={param.label}
+					className="h-7 cursor-pointer"
+					min={min}
+					max={max}
+					step={step}
+					value={[clampDisplayValue(displayValue)]}
+					onValueChange={([next]) => dragTo(next)}
+					onValueCommit={finishDrag}
+					// Nothing is committed above when the drag ends where it began
+					onLostPointerCapture={finishDrag}
+				/>
+			</div>
+			<div className="w-22 shrink-0">{field}</div>
+		</div>
 	);
 }

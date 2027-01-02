@@ -19,6 +19,7 @@ import type {
 	TextureUploadDescriptor,
 	TransitionMixDescriptor,
 } from "./types";
+import { identityKey } from "../canvas-effects";
 import { transitionMixer } from "../transition-mixer";
 
 /**
@@ -36,7 +37,7 @@ type RenderedCacheEntry = {
 
 type ExternalCacheEntry = {
 	kind: "external";
-	source: CanvasImageSource;
+	sourceKey: string;
 	width: number;
 	height: number;
 };
@@ -113,7 +114,12 @@ class WasmCompositor {
 		const { width, height } = area;
 		uploadTexture({ id: textureId, source, width, height });
 		// Lets the next frame release it
-		this.cache.set(textureId, { kind: "external", source, width, height });
+		this.cache.set(textureId, {
+			kind: "external",
+			sourceKey: identityKey(source),
+			width,
+			height,
+		});
 	}
 
 	render(frame: FrameDescriptor) {
@@ -127,9 +133,10 @@ class WasmCompositor {
 
 	private syncExternalTexture(texture: ExternalTextureDescriptor) {
 		const previous = this.cache.get(texture.id);
+		const sourceKey = identityKey(texture.source);
 		if (
 			previous?.kind === "external" &&
-			previous.source === texture.source &&
+			previous.sourceKey === sourceKey &&
 			previous.width === texture.width &&
 			previous.height === texture.height
 		) {
@@ -155,7 +162,7 @@ class WasmCompositor {
 		});
 		this.cache.set(texture.id, {
 			kind: "external",
-			source: texture.source,
+			sourceKey,
 			width: texture.width,
 			height: texture.height,
 		});

@@ -18,7 +18,9 @@ O QUE TEM NESTA VERSÃO
 - Editor de vídeo em português, em janela própria e sem login.
 - Corte de fotos manual e automático, com um clique.
 - Efeitos em fotos e vídeos: preto e branco, sépia, vinheta, TV antiga e outros.
+- Chroma key, para trocar o fundo verde ou azul por outra imagem ou vídeo.
 - 29 transições entre clipes: dissolver, zoom rápido, falha digital, cubo, papel rasgado, vidro quebrado e outras.
+- Seguir objeto: textos, adesivos e formas acompanham algo que se move no vídeo.
 - Troca de resolução (480p a 4K) e de proporção durante a edição.
 - Aba do YouTube para baixar vídeos seus, livres ou com permissão de uso.
 - Camada de áudio nos vídeos, com onda, volume e botão de silenciar.

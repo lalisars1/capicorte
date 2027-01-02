@@ -22,6 +22,8 @@ pub fn configure<'a, R: Runtime, M: tauri::Manager<R>>(
         // The page only asks for the microphone, after a click on record
         .on_permission_request(|_, kind| match kind {
             PermissionKind::Microphone => PermissionResponse::Allow,
+            // Keeps the mouse in place while a number is dragged
+            PermissionKind::PointerLock => PermissionResponse::Allow,
             _ => PermissionResponse::Default,
         })
         // Without a handler nothing is saved. The default is the downloads folder

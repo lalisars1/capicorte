@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useCallback } from "react";
+import { toast } from "sonner";
 import { PanelView } from "@/components/editor/panels/assets/views/base-panel";
 import { DraggableItem } from "@/components/editor/panels/assets/draggable-item";
 import { effectsRegistry, EFFECT_TARGET_ELEMENT_TYPES } from "@/effects";
@@ -83,6 +84,11 @@ function EffectItem({ effect }: { effect: EffectDefinition }) {
 			return;
 		}
 
+		if (effect.clipHint) {
+			toast.info(effect.clipHint);
+			return;
+		}
+
 		const currentTime = editor.playback.getCurrentTime();
 		const element = buildEffectElement({
 			effectType: effect.type,
@@ -93,7 +99,7 @@ function EffectItem({ effect }: { effect: EffectDefinition }) {
 			placement: { mode: "auto", trackType: "effect" },
 			element,
 		});
-	}, [editor, effect.type, setPropertiesTab]);
+	}, [editor, effect.type, effect.clipHint, setPropertiesTab]);
 
 	const preview = <EffectPreviewCanvas effectType={effect.type} />;
 

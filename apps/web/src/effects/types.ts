@@ -32,11 +32,23 @@ export interface EffectRendererConfig {
 	}) => EffectPass[];
 }
 
+/** All but the color go from 0 to 1. */
+export interface ChromaKey {
+	color: string;
+	/** How much of the color is removed. */
+	strength: number;
+	softness: number;
+	/** How much of the color is taken out of what stays. */
+	spill: number;
+}
+
 /**
  * An effect painted on the pixels of a layer before it reaches the GPU, whose
  * compiled shaders only know how to blur. The steps run in this order.
  */
 export interface CanvasEffect {
+	/** Color that becomes transparent, before everything else. */
+	key?: (params: { effectParams: ParamValues }) => ChromaKey;
 	/** CSS filter for the whole layer. */
 	filter?: (params: { effectParams: ParamValues }) => string;
 	/** Size of the blocks, in pixels. */
@@ -67,4 +79,12 @@ export interface EffectDefinition {
 	params: ParamDefinition[];
 	renderer: EffectRendererConfig;
 	canvas?: CanvasEffect;
+	/** Shown when the effect is added with no clip selected, instead of adding it. */
+	clipHint?: string;
+	/** Finished picture for the card, where the usual one would not show the effect. */
+	drawSample?: (params: {
+		ctx: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
+		picture: CanvasImageSource;
+		size: number;
+	}) => void;
 }

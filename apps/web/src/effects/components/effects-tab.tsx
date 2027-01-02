@@ -109,6 +109,19 @@ export function ClipEffectsTab({
 			previewUpdates({ effects: updatedEffects });
 		};
 
+	// The color to pick is the one that the effect hides
+	const buildPickingChange = (effectId: string) => (isPicking: boolean) => {
+		if (!isPicking) {
+			editor.timeline.discardPreview();
+			return;
+		}
+		previewUpdates({
+			effects: effects.map((existing) =>
+				existing.id === effectId ? { ...existing, enabled: false } : existing,
+			),
+		});
+	};
+
 	const handleDragStart = ({ index }: { index: number }) => setDragIndex(index);
 
 	const handleDragOver = ({
@@ -178,6 +191,7 @@ export function ClipEffectsTab({
 									effect={effect}
 									renderParams={getRenderParams({ effectId: effect.id })}
 									previewParam={buildPreviewParam(effect.id)}
+									onPickingChange={buildPickingChange(effect.id)}
 									onCommit={commit}
 									onToggle={() =>
 										editor.timeline.toggleClipEffect({
@@ -235,6 +249,7 @@ function EffectSection({
 	renderParams,
 	previewParam,
 	onCommit,
+	onPickingChange,
 	onToggle,
 	onRemove,
 }: {
@@ -242,6 +257,7 @@ function EffectSection({
 	renderParams: ParamValues;
 	previewParam: (key: string) => (value: number | string | boolean) => void;
 	onCommit: () => void;
+	onPickingChange?: (isPicking: boolean) => void;
 	onToggle?: () => void;
 	onRemove?: () => void;
 }) {
@@ -297,6 +313,7 @@ function EffectSection({
 									value={renderParams[param.key] ?? param.default}
 									onPreview={previewParam(param.key)}
 									onCommit={onCommit}
+									onPickingChange={onPickingChange}
 								/>
 							</div>
 							<Separator />

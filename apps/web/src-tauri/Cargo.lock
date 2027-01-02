@@ -221,7 +221,7 @@ dependencies = [
 
 [[package]]
 name = "capicorte"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "libc",
  "minisign-verify",

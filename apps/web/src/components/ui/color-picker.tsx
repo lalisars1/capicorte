@@ -40,10 +40,17 @@ const CHECKERBOARD_STYLE = {
 	backgroundColor: "#fff",
 } as const;
 
+/** Gives the editor time to show what changed. */
+function nextPicture(): Promise<void> {
+	return new Promise((resolve) => setTimeout(resolve, 150));
+}
+
 interface ColorPickerContentProps {
 	value?: string;
 	onChange?: (value: string) => void;
 	onChangeEnd?: (value: string) => void;
+	/** Called around picking a color from the screen. */
+	onPickingChange?: (isPicking: boolean) => void;
 	side?: ComponentProps<typeof PopoverContent>["side"];
 	align?: ComponentProps<typeof PopoverContent>["align"];
 }
@@ -52,6 +59,7 @@ function ColorPickerContent({
 	value = "FFFFFF",
 	onChange,
 	onChangeEnd,
+	onPickingChange,
 	side = "left",
 	align = "center",
 }: ColorPickerContentProps) {
@@ -153,15 +161,19 @@ function ColorPickerContent({
 
 	const handleEyeDropper = async () => {
 		if (!isEyeDropperSupported || !EyeDropper) return;
+		onPickingChange?.(true);
 		try {
+			if (onPickingChange) await nextPicture();
 			const dropper = new EyeDropper();
 			const result = await dropper.open();
+			onPickingChange?.(false);
 			const hex = result.sRGBHex.replace("#", "").toLowerCase();
 			const finalHex = appendAlpha({ rgbHex: hex, alpha });
 			onChange?.(finalHex);
 			onChangeEnd?.(finalHex);
 		} catch {
 			// user cancelled the picker
+			onPickingChange?.(false);
 		}
 	};
 
@@ -409,6 +421,7 @@ interface ColorPickerProps {
 	value?: string;
 	onChange?: (value: string) => void;
 	onChangeEnd?: (value: string) => void;
+	onPickingChange?: (isPicking: boolean) => void;
 	className?: string;
 	contentSide?: ComponentProps<typeof PopoverContent>["side"];
 	contentAlign?: ComponentProps<typeof PopoverContent>["align"];
@@ -421,6 +434,7 @@ const ColorPicker = forwardRef<HTMLDivElement, ColorPickerProps>(
 			value = "FFFFFF",
 			onChange,
 			onChangeEnd,
+			onPickingChange,
 			contentSide,
 			contentAlign,
 			...props
@@ -525,6 +539,7 @@ const ColorPicker = forwardRef<HTMLDivElement, ColorPickerProps>(
 					value={value}
 					onChange={onChange}
 					onChangeEnd={onChangeEnd}
+					onPickingChange={onPickingChange}
 					side={contentSide}
 					align={contentAlign}
 				/>

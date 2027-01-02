@@ -1,5 +1,7 @@
+import { getPictureVersion } from "@/services/video-cache/picture-version";
 import { effectsRegistry } from "@/effects";
 import type { CanvasEffectInstance } from "@/effects/types";
+import { removeColor } from "./chroma-keyer";
 import type {
 	TextureCanvasDrawFn,
 	TextureUploadDescriptor,
@@ -64,6 +66,10 @@ export function drawWithCanvasEffects({
 				width,
 				height,
 			});
+			const key = effect.key?.({ effectParams });
+			const source = key
+				? removeColor({ source: current.canvas, key })
+				: current.canvas;
 			const block = effect.pixelSize?.({ effectParams, width, height }) ?? 1;
 			next.filter = effect.filter?.({ effectParams }) ?? "none";
 			if (block > 1) {
@@ -75,11 +81,11 @@ export function drawWithCanvasEffects({
 					height: rows,
 				});
 				small.imageSmoothingQuality = "high";
-				small.drawImage(current.canvas, 0, 0, columns, rows);
+				small.drawImage(source, 0, 0, columns, rows);
 				next.imageSmoothingEnabled = false;
 				next.drawImage(small.canvas, 0, 0, width, height);
 			} else {
-				next.drawImage(current.canvas, 0, 0);
+				next.drawImage(source, 0, 0);
 			}
 			next.filter = "none";
 			if (hasOverlay && effect.overlay) {
@@ -136,7 +142,8 @@ export function withCanvasEffects({
 }
 
 // Stable identity key for CanvasImageSource. Using a WeakMap → counter keeps
-// hash string length bounded and avoids holding sources alive.
+// hash string length bounded and avoids holding sources alive. The version
+// changes when a canvas of the video reader gets another picture.
 const identityKeys = new WeakMap<object, number>();
 let nextIdentity = 1;
 export function identityKey(source: CanvasImageSource): string {
@@ -145,5 +152,5 @@ export function identityKey(source: CanvasImageSource): string {
 		key = nextIdentity++;
 		identityKeys.set(source, key);
 	}
-	return `@${key}`;
+	return `@${key}:${getPictureVersion({ canvas: source })}`;
 }

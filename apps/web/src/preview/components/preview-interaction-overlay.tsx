@@ -8,6 +8,8 @@ import { SnapGuides } from "./snap-guides";
 import { TextEditOverlay } from "./text-edit-overlay";
 import { usePropertiesStore } from "@/components/editor/panels/properties/stores/properties-store";
 import { useEditor } from "@/editor/use-editor";
+import { ObjectPicker } from "@/tracking/components/object-picker";
+import { useTrackingStore } from "@/tracking/store";
 
 export function PreviewInteractionOverlay() {
 	const [snapLines, setSnapLines] = useState<SnapLine[]>([]);
@@ -15,6 +17,8 @@ export function PreviewInteractionOverlay() {
 	const viewport = usePreviewViewport();
 	const selectedElements = useEditor((e) => e.selection.getSelectedElements());
 	const activeTabPerType = usePropertiesStore((s) => s.activeTabPerType);
+
+	const isMarkingObject = useTrackingStore((s) => s.phase === "marking");
 
 	const selectedRef =
 		selectedElements.length === 1 ? selectedElements[0] : null;
@@ -85,7 +89,9 @@ export function PreviewInteractionOverlay() {
 				onDoubleClick={onDoubleClick}
 				onDragStart={(e) => e.preventDefault()}
 			/>
-			{editingText ? (
+			{isMarkingObject ? (
+				<ObjectPicker />
+			) : editingText ? (
 				<TextEditOverlay
 					trackId={editingText.trackId}
 					elementId={editingText.elementId}

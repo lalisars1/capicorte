@@ -54,6 +54,10 @@ class EffectPreviewService {
 
 		try {
 			const definition = effectsRegistry.get(effectType);
+			if (definition.drawSample) {
+				definition.drawSample({ ctx: targetCtx, picture: source, size });
+				return;
+			}
 			const resolvedParams =
 				Object.keys(params).length > 0
 					? params

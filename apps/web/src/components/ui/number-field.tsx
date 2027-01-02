@@ -6,9 +6,16 @@ import { useRef, useState, useLayoutEffect, type ComponentProps } from "react";
 import { useFocusLock } from "@/hooks/use-focus-lock";
 import { Button } from "@/components/ui/button";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowTurnBackwardIcon } from "@hugeicons/core-free-icons";
+import {
+	ArrowHorizontalIcon,
+	ArrowTurnBackwardIcon,
+} from "@hugeicons/core-free-icons";
 
 const SUFFIX_GAP_PX = 6;
+/** How far the mouse moves before a click becomes a drag. */
+const DRAG_THRESHOLD_PX = 3;
+/** No hand moves the mouse this far between two events. */
+const MAX_MOVE_PX = 150;
 
 const DRAG_SENSITIVITIES = {
 	default: 1,
@@ -99,10 +106,13 @@ function scrubAcrossRanges({
 
 interface NumberFieldProps
 	extends Omit<ComponentProps<"input">, "size" | "type"> {
+	/** Fields that can be dragged get arrows by default. Null leaves it empty. */
 	icon?: React.ReactNode;
 	suffix?: string;
 	suffixClassName?: string;
 	dragSensitivity?: DragSensitivity;
+	/** How much the value changes for each pixel, instead of `dragSensitivity`. */
+	dragStep?: number;
 	scrubRanges?: readonly ScrubRange[];
 	scrubClamp?: ScrubClamp;
 	onScrub?: (value: number) => void;
@@ -114,11 +124,12 @@ interface NumberFieldProps
 
 function NumberField({
 	className,
-	icon,
+	icon: givenIcon,
 	suffix,
 	suffixClassName,
 	disabled,
 	dragSensitivity = "default",
+	dragStep = DRAG_SENSITIVITIES[dragSensitivity],
 	scrubRanges,
 	scrubClamp,
 	onScrub,
@@ -134,11 +145,8 @@ function NumberField({
 	ref,
 	...props
 }: NumberFieldProps & { ref?: React.Ref<HTMLInputElement> }) {
-	const iconRef = useRef<HTMLButtonElement>(null);
 	const inputRef = useRef<HTMLInputElement>(null);
 	const ghostRef = useRef<HTMLSpanElement>(null);
-	const startValueRef = useRef(0);
-	const cumulativeDeltaRef = useRef(0);
 	const [isInputFocused, setIsInputFocused] = useState(false);
 	const [suffixLeft, setSuffixLeft] = useState(0);
 	const ghostValue = Array.isArray(value) ? value.join(", ") : String(value ?? "");
@@ -165,46 +173,70 @@ function NumberField({
 		},
 	});
 
-	const handleIconPointerDown = (event: React.PointerEvent) => {
-		if (!onScrub || disabled || event.button !== 0) return;
+	const canScrub = Boolean(onScrub) && !disabled;
+	const icon =
+		givenIcon === undefined && onScrub ? (
+			<HugeiconsIcon icon={ArrowHorizontalIcon} />
+		) : (
+			givenIcon
+		);
+
+	/** Dragging anywhere on the field changes the value. A click is for typing. */
+	const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+		if (!onScrub || !canScrub || event.button !== 0 || isInputFocused) return;
+		if (event.target instanceof Element && event.target.closest("[data-reset]")) {
+			return;
+		}
+		const field = event.currentTarget;
 		const parsed = parseFloat(String(value ?? "0"));
-		startValueRef.current = Number.isNaN(parsed) ? 0 : parsed;
-		cumulativeDeltaRef.current = 0;
-		let hasReceivedFirstMove = false;
-		iconRef.current?.requestPointerLock();
+		const startValue = Number.isNaN(parsed) ? 0 : parsed;
+		let distance = 0;
+		let isScrubbing = false;
+		let wasLocked = false;
 
 		const handlePointerMove = (moveEvent: PointerEvent) => {
-			// first movementX after pointer lock often contains a bogus warp delta
-			if (!hasReceivedFirstMove) {
-				hasReceivedFirstMove = true;
+			// Locking the mouse reports its trip to the new place as a movement
+			const isLocked = document.pointerLockElement === field;
+			const isLockJump = isLocked && !wasLocked;
+			wasLocked = isLocked;
+			if (isLockJump || Math.abs(moveEvent.movementX) > MAX_MOVE_PX) return;
+			distance += moveEvent.movementX;
+			if (!isScrubbing) {
+				if (Math.abs(distance) < DRAG_THRESHOLD_PX) return;
+				isScrubbing = true;
+				distance = 0;
+				void Promise.resolve(field.requestPointerLock()).catch(() => {});
 				return;
 			}
-			cumulativeDeltaRef.current += moveEvent.movementX;
-			const newValue = scrubRanges
-				? scrubAcrossRanges({
-						startValue: startValueRef.current,
-						pixelDelta: cumulativeDeltaRef.current,
-						ranges: scrubRanges,
-						min: scrubClamp?.min,
-						max: scrubClamp?.max,
-					})
-				: startValueRef.current +
-					cumulativeDeltaRef.current * DRAG_SENSITIVITIES[dragSensitivity];
-			onScrub(newValue);
+			onScrub(
+				scrubRanges
+					? scrubAcrossRanges({
+							startValue,
+							pixelDelta: distance,
+							ranges: scrubRanges,
+							min: scrubClamp?.min,
+							max: scrubClamp?.max,
+						})
+					: startValue + distance * dragStep,
+			);
 		};
 
-		const handlePointerUp = () => {
+		const finish = (endEvent: PointerEvent) => {
 			document.removeEventListener("pointermove", handlePointerMove);
-			document.removeEventListener("pointerup", handlePointerUp);
-			document.exitPointerLock();
-			onScrubEnd?.();
+			document.removeEventListener("pointerup", finish);
+			document.removeEventListener("pointercancel", finish);
+			if (isScrubbing) {
+				if (document.pointerLockElement === field) document.exitPointerLock();
+				onScrubEnd?.();
+			} else if (endEvent.type === "pointerup") {
+				inputRef.current?.focus();
+			}
 		};
 
 		document.addEventListener("pointermove", handlePointerMove);
-		document.addEventListener("pointerup", handlePointerUp);
+		document.addEventListener("pointerup", finish);
+		document.addEventListener("pointercancel", finish);
 	};
-
-	const canScrub = Boolean(icon && onScrub);
 
 	const inputNode = (
 		<input
@@ -213,15 +245,21 @@ function NumberField({
 			ref={inputRef}
 			disabled={disabled}
 			value={value}
-			className="text-sm leading-none bg-transparent outline-none min-w-0 flex-1 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+			className={cn(
+				"text-sm leading-none bg-transparent outline-none min-w-0 flex-1 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
+				canScrub && !isInputFocused && "cursor-ew-resize",
+			)}
 			onMouseDown={(event) => {
 				const inputElement = event.currentTarget;
 				const shouldPreventNativeCaretPlacement =
 					event.button === 0 && document.activeElement !== inputElement;
 				if (shouldPreventNativeCaretPlacement) {
 					event.preventDefault();
-					inputElement.focus();
-					inputElement.select();
+					// Otherwise the release decides between typing and dragging
+					if (!canScrub) {
+						inputElement.focus();
+						inputElement.select();
+					}
 				}
 				onMouseDown?.(event);
 			}}
@@ -246,6 +284,7 @@ function NumberField({
 	return (
 		<div
 			ref={wrapperRef}
+			onPointerDown={handlePointerDown}
 			className={cn(
 				"border-border bg-accent flex h-7 w-full min-w-0 items-center rounded-md border text-sm outline-none cursor-text disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 focus-within:border-primary focus-within:ring-0 focus-within:ring-primary/10 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40",
 				disabled && "pointer-events-none cursor-not-allowed opacity-50",
@@ -255,13 +294,12 @@ function NumberField({
 			{icon &&
 				(canScrub ? (
 					<button
-						ref={iconRef}
 						type="button"
+						tabIndex={-1}
 						aria-label="Arraste para ajustar o valor"
 						disabled={disabled}
 						className="text-muted-foreground [&_svg]:size-3.5! shrink-0 select-none pl-2.5 text-sm leading-none cursor-ew-resize"
 						onMouseDown={(event) => event.preventDefault()}
-						onPointerDown={handleIconPointerDown}
 					>
 						{icon}
 					</button>
@@ -301,7 +339,7 @@ function NumberField({
 				)}
 			</span>
 			{onReset && !isDefault && (
-				<div className="shrink-0 pr-2 flex items-center">
+				<div data-reset className="shrink-0 pr-2 flex items-center">
 					<Button
 						variant="text"
 						size="text"

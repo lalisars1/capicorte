@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useState } from "react";
+import { useEffect, useLayoutEffect, useReducer, useState } from "react";
 import { usePreviewViewport } from "@/preview/components/preview-viewport";
 import type { OnSnapLinesChange } from "@/preview/hooks/use-preview-interaction";
 import { useEditor } from "@/editor/use-editor";
@@ -56,6 +56,16 @@ export function useTransformHandles({
 
 	const [, rerender] = useReducer((n: number) => n + 1, 0);
 	useEffect(() => controller.subscribe(rerender), [controller]);
+	// The controller only sees new values once they are committed, so the handles
+	// of a clip that moves would stay one step behind
+	// biome-ignore lint/correctness/useExhaustiveDependencies: what places the handles
+	useLayoutEffect(rerender, [
+		currentTime,
+		tracks,
+		selectedElements,
+		mediaAssets,
+		canvasSize,
+	]);
 
 	useEffect(() => {
 		if (!controller.isActive) return;

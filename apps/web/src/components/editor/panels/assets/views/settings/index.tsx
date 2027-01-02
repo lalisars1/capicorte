@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { PanelView } from "@/components/editor/panels/assets/views/base-panel";
 import {
 	Select,
@@ -72,23 +72,38 @@ function useCanvasDimensionDraft({
 	value: number;
 	onCommit: (value: number) => void;
 }) {
-	const [pendingValue, setPendingValue] = useState(value);
+	const pendingRef = useRef(value);
+	// The canvas only changes on release, so the field shows the value meanwhile
+	const [scrubValue, setScrubValue] = useState<number | null>(null);
 
-	return usePropertyDraft({
-		displayValue: formatCanvasDimension({ value }),
+	const draft = usePropertyDraft({
+		displayValue: formatCanvasDimension({ value: scrubValue ?? value }),
 		parse: (input) => parseCanvasDimension({ input }),
 		onStartEditing: () => {
-			setPendingValue(value);
+			pendingRef.current = value;
 		},
 		onPreview: (nextValue) => {
-			setPendingValue(nextValue);
+			pendingRef.current = nextValue;
 		},
 		onCommit: () => {
-			if (pendingValue !== value) {
-				onCommit(pendingValue);
+			if (pendingRef.current !== value) {
+				onCommit(pendingRef.current);
 			}
 		},
 	});
+
+	return {
+		...draft,
+		scrubTo: (nextValue: number) => {
+			const clamped = clampCanvasDimension(Math.max(1, nextValue));
+			pendingRef.current = clamped;
+			setScrubValue(clamped);
+		},
+		commitScrub: () => {
+			draft.commitScrub();
+			setScrubValue(null);
+		},
+	};
 }
 
 export function SettingsView() {
@@ -252,6 +267,8 @@ export function SettingsView() {
 												onFocus={widthDraft.onFocus}
 												onChange={widthDraft.onChange}
 												onBlur={widthDraft.onBlur}
+												onScrub={widthDraft.scrubTo}
+												onScrubEnd={widthDraft.commitScrub}
 											/>
 											<NumberField
 												value={heightDraft.displayValue}
@@ -260,6 +277,8 @@ export function SettingsView() {
 												onFocus={heightDraft.onFocus}
 												onChange={heightDraft.onChange}
 												onBlur={heightDraft.onBlur}
+												onScrub={heightDraft.scrubTo}
+												onScrubEnd={heightDraft.commitScrub}
 											/>
 										</div>
 									}

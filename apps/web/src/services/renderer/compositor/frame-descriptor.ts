@@ -905,7 +905,7 @@ function applySceneCanvasEffect({
 	const definition = effectsRegistry.get(effect.type).canvas;
 	if (!definition) return;
 
-	if (definition.filter || definition.pixelSize) {
+	if (definition.key || definition.filter || definition.pixelSize) {
 		const mixedItems = mixes.flatMap(({ from, to }) => [...from, ...to]);
 		for (const item of [...items, ...mixedItems]) {
 			if (item.type !== "layer") continue;
