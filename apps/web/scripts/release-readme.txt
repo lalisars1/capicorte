@@ -26,7 +26,7 @@ O QUE TEM NESTA VERSÃO
 - Camada de áudio nos vídeos, com onda, volume e botão de silenciar.
 - 35 efeitos sonoros que funcionam sem internet.
 - Extração do áudio de vídeos, ou troca do vídeo só pelo som.
-- Gravação pelo microfone.
+- Gravação de voz, com escolha do microfone.
 - Melhoria de áudio: remover ruído, destacar a voz e corrigir volume baixo.
 - Adesivos: desenhos, emojis, bandeiras, formas e imagens do Emoji.gg.
 - Fontes instaladas no computador e do Google Fonts.
