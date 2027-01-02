@@ -6,6 +6,11 @@ import {
 	type CopyContext,
 	type PasteContext,
 } from "@/clipboard";
+import { bringOverlay } from "@/transitions/actions";
+import {
+	getElementRecipe,
+	keepCopiedOverlays,
+} from "@/transitions/custom/files";
 import type { MediaTime } from "@/wasm";
 
 export class ClipboardManager {
@@ -31,6 +36,12 @@ export class ClipboardManager {
 		}
 
 		this.entry = entry;
+		if (entry.type === "elements") {
+			keepCopiedOverlays({
+				editor: this.editor,
+				elements: entry.items.map(({ element }) => element),
+			});
+		}
 		this.notify();
 		return true;
 	}
@@ -49,6 +60,14 @@ export class ClipboardManager {
 		}
 
 		this.editor.command.execute({ command });
+		if (this.entry.type === "elements") {
+			for (const { element } of this.entry.items) {
+				bringOverlay({
+					editor: this.editor,
+					recipe: getElementRecipe(element),
+				});
+			}
+		}
 		return true;
 	}
 

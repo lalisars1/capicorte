@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
+import { isDriveBusy } from "@/components/desktop/close-question";
 import { savePendingEdits } from "@/components/desktop/title-bar";
 import {
 	Section,
@@ -75,6 +76,10 @@ export function FolderSettings() {
 		const editor = EditorCore.getInstance();
 		if (editor.project.getExportState().isExporting) {
 			toast.error("Espere a exportação terminar");
+			return;
+		}
+		if (isDriveBusy()) {
+			toast.error("Espere o Google Drive terminar");
 			return;
 		}
 		try {

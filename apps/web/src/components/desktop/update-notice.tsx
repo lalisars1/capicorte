@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { toast } from "sonner";
 import { EditorCore } from "@/core";
+import { isDriveBusy } from "./close-question";
 import { savePendingEdits } from "./title-bar";
 
 const CHECK_DELAY_MS = 3000;
@@ -13,6 +14,10 @@ async function installUpdate({ version }: { version: string }): Promise<void> {
 	if (!core) return;
 	if (EditorCore.getInstance().project.getExportState().isExporting) {
 		offerUpdate({ version, description: "Espere a exportação terminar." });
+		return;
+	}
+	if (isDriveBusy()) {
+		offerUpdate({ version, description: "Espere o Google Drive terminar." });
 		return;
 	}
 	toast.loading("Baixando a atualização...", {

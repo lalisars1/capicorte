@@ -3,7 +3,7 @@ import { readVideoFile } from "@/media/mediabunny";
 import type { MediaAsset } from "@/media/types";
 import { IndexedDBAdapter } from "@/services/storage/indexeddb-adapter";
 import { storageService } from "@/services/storage/service";
-import type { TScene } from "@/timeline";
+import type { CreateTimelineElement, TimelineElement, TScene } from "@/timeline";
 import {
 	MAX_OVERLAY_BYTES,
 	MAX_OVERLAY_SECONDS,
@@ -186,6 +186,45 @@ export async function findOverlayFile({
 	);
 }
 
+export const getElementRecipe = (
+	element: TimelineElement | CreateTimelineElement,
+): TransitionRecipe | undefined =>
+	"transitionIn" in element ? element.transitionIn?.recipe : undefined;
+
+let copied = new Map<string, Promise<File | null>>();
+
+/**
+ * Keeps what the copied clips need until something else is copied. The project
+ * may drop these files before they are pasted, and some are only there.
+ */
+export function keepCopiedOverlays({
+	editor,
+	elements,
+}: {
+	editor: EditorCore;
+	elements: readonly CreateTimelineElement[];
+}): void {
+	const keep = async ({ fileId }: { fileId: string }) => {
+		if (await getLibraryFile({ fileId })) return null;
+		const file = await findOverlayFile({ editor, fileId });
+		if (!file) return null;
+		// Read now, as the file itself goes away with the one of the project
+		return new File([await file.arrayBuffer()], file.name, { type: file.type });
+	};
+	copied = new Map();
+	for (const element of elements) {
+		const fileId = getElementRecipe(element)?.overlay?.fileId;
+		if (!fileId || copied.has(fileId)) continue;
+		copied.set(
+			fileId,
+			keep({ fileId }).catch((error) => {
+				console.warn("Could not keep the file of a transition:", error);
+				return null;
+			}),
+		);
+	}
+}
+
 /** Puts the file of a transition in the open project, if it is not there. */
 export async function addOverlayToProject({
 	editor,
@@ -200,7 +239,9 @@ export async function addOverlayToProject({
 	const id = getTransitionAssetId({ fileId: overlay.fileId });
 	const isHere = () => editor.media.getAssets().some((item) => item.id === id);
 	if (isHere()) return;
-	const file = await getLibraryFile({ fileId: overlay.fileId });
+	const file =
+		(await getLibraryFile({ fileId: overlay.fileId })) ??
+		(await copied.get(overlay.fileId));
 	if (!file) throw new Error("The file of the transition is missing");
 	// The user may have opened another project, or added it twice
 	if (editor.project.getActiveOrNull()?.metadata.id !== projectId) return;
@@ -240,9 +281,7 @@ export function findUnusedOverlayAssets({
 		for (const { elements } of [tracks.main, ...tracks.overlay]) {
 			for (const element of elements) {
 				// Also where the clips do not touch now, as they may again
-				const fileId =
-					"transitionIn" in element &&
-					element.transitionIn?.recipe?.overlay?.fileId;
+				const fileId = getElementRecipe(element)?.overlay?.fileId;
 				if (fileId) used.add(getTransitionAssetId({ fileId }));
 			}
 		}
@@ -257,12 +296,14 @@ export function findUnusedOverlayAssets({
 export async function removeUnusedOverlays({
 	editor,
 	projectId,
+	scenes,
 }: {
 	editor: EditorCore;
 	projectId: string;
+	scenes: readonly TScene[];
 }): Promise<void> {
 	const unused = findUnusedOverlayAssets({
-		scenes: editor.scenes.getScenes(),
+		scenes,
 		assets: editor.media.getAssets(),
 	});
 	if (unused.length === 0) return;

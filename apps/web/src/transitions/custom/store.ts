@@ -1,7 +1,11 @@
 import { create } from "zustand";
 import { IndexedDBAdapter } from "@/services/storage/indexeddb-adapter";
 import { removeUnusedLibraryFiles } from "./files";
-import { readRecipe, type TransitionRecipe } from "./recipe";
+import {
+	MAX_RECIPE_NAME_LENGTH,
+	readRecipe,
+	type TransitionRecipe,
+} from "./recipe";
 
 /** A transition of the user, kept on this computer and not in a project. */
 export interface MyTransition {
@@ -75,6 +79,35 @@ export async function saveMyTransition({
 			? items.map((other) => (other.id === item.id ? item : other))
 			: [...items, item],
 	});
+}
+
+const COPY_SUFFIX = " (cópia)";
+
+/**
+ * A clip keeps the transition as it was when it got there. Saving that one
+ * after a change must not replace what the user made of it since.
+ */
+export function keepNewerTransition({
+	recipe,
+	original,
+	items,
+	newId,
+}: {
+	recipe: TransitionRecipe;
+	/** What the change started from, or null for a new one. */
+	original: TransitionRecipe | null;
+	items: readonly MyTransition[];
+	newId: string;
+}): TransitionRecipe {
+	const mine = items.find(({ id }) => id === recipe.id)?.recipe;
+	const toText = (value: TransitionRecipe) => JSON.stringify(readRecipe(value));
+	if (!mine || !original || toText(mine) === toText(original)) return recipe;
+	const name =
+		recipe.name === mine.name
+			? recipe.name.slice(0, MAX_RECIPE_NAME_LENGTH - COPY_SUFFIX.length) +
+				COPY_SUFFIX
+			: recipe.name;
+	return { ...recipe, id: newId, name };
 }
 
 export async function removeMyTransition({ id }: { id: string }): Promise<void> {

@@ -10,6 +10,9 @@ import { useKeybindingsStore } from "@/actions/keybindings-store";
 import { useTimelineStore } from "@/timeline/timeline-store";
 import { useEditorActions } from "@/actions/use-editor-actions";
 import { loadFontAtlas } from "@/fonts/google-fonts";
+import { Button } from "@/components/ui/button";
+import { cancelDriveJob, useDriveStore } from "@/drive/store";
+import { isBeingReplaced } from "@/project/replacing";
 import { getEditorPath } from "@/site/desktop";
 import {
 	initializeGpuRenderer,
@@ -27,6 +30,7 @@ export function EditorProvider({ projectId, children }: EditorProviderProps) {
 	const [isLoading, setIsLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
 	const { setLoadingProject } = useKeybindingsStore();
+	const driveJob = useDriveStore((state) => state.job);
 
 	useEffect(() => {
 		setLoadingProject(isLoading);
@@ -103,7 +107,20 @@ export function EditorProvider({ projectId, children }: EditorProviderProps) {
 			<div className="bg-background flex h-screen w-screen items-center justify-center">
 				<div className="flex flex-col items-center gap-4">
 					<Loader2 className="text-muted-foreground size-8 animate-spin" />
-					<p className="text-muted-foreground text-sm">Carregando projeto...</p>
+					{driveJob && isBeingReplaced({ projectId }) ? (
+						<>
+							<p className="text-muted-foreground text-sm" role="status">
+								{driveJob.text}
+								{driveJob.progress !== null &&
+									`: ${Math.round(driveJob.progress * 100)}%`}
+							</p>
+							<Button variant="outline" size="sm" onClick={cancelDriveJob}>
+								Cancelar
+							</Button>
+						</>
+					) : (
+						<p className="text-muted-foreground text-sm">Carregando projeto...</p>
+					)}
 				</div>
 			</div>
 		);

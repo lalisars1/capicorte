@@ -94,12 +94,20 @@ export function DriveDialog({
 			text: `Salvando "${name}"`,
 			run: async (transfer) => {
 				if (activeProject) await savePendingEdits();
-				await saveProjectToDrive({ projectId, shouldReplace, ...transfer });
+				return saveProjectToDrive({ projectId, shouldReplace, ...transfer });
 			},
 			onConflict: () => setQuestion({ kind: "replace-there", project }),
 		});
 		if (!result) return;
-		toast.success("Projeto salvo no Google Drive", { description: name });
+		const lost = result.value;
+		if (lost.length > 0) {
+			toast.warning("Projeto salvo no Google Drive, mas faltam arquivos", {
+				description: `Não estão mais neste computador nem no Drive: ${lost.join(", ")}`,
+				duration: 20_000,
+			});
+		} else {
+			toast.success("Projeto salvo no Google Drive", { description: name });
+		}
 		await loadDrive();
 	};
 
@@ -113,7 +121,14 @@ export function DriveDialog({
 		const result = await runDriveJob({
 			text: `Trazendo "${driveProject.name}"`,
 			run: (transfer) =>
-				openProjectFromDrive({ driveProject, asCopy, ...transfer }),
+				openProjectFromDrive({
+					driveProject,
+					asCopy,
+					isOpen: () =>
+						editor.project.getActiveOrNull()?.metadata.id ===
+						driveProject.projectId,
+					...transfer,
+				}),
 		});
 		if (!result) return;
 		await editor.project.loadAllProjects();

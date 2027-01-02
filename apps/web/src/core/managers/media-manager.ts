@@ -84,7 +84,14 @@ export class MediaManager {
 		this.editor.command.execute({ command });
 	}
 
-	async loadProjectMedia({ projectId }: { projectId: string }): Promise<void> {
+	async loadProjectMedia({
+		projectId,
+		isWanted,
+	}: {
+		projectId: string;
+		/** False once another project is there, which has media of its own. */
+		isWanted: () => boolean;
+	}): Promise<void> {
 		this.isLoading = true;
 		this.notify();
 
@@ -92,6 +99,12 @@ export class MediaManager {
 			const mediaAssets = await storageService.loadAllMediaAssets({
 				projectId,
 			});
+			if (!isWanted()) {
+				for (const { url } of mediaAssets) {
+					if (url) URL.revokeObjectURL(url);
+				}
+				return;
+			}
 			this.assets = mediaAssets;
 			this.notify();
 		} catch (error) {

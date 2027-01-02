@@ -29,6 +29,7 @@ import { DEFAULTS } from "@/timeline/defaults";
 import { getElementFontFamilies } from "@/timeline/element-utils";
 import { getRaisedProjectFpsForImportedMedia } from "@/fps/utils";
 import type { MediaAsset } from "@/media/types";
+import { waitForReplacement } from "@/project/replacing";
 import { removeUnusedOverlays } from "@/transitions/custom/files";
 
 export interface MigrationState {
@@ -58,6 +59,8 @@ export class ProjectManager {
 		result: null,
 	};
 	private exportCancelRequested = false;
+	/** Goes up when another project takes the place of one that still loads. */
+	private loadCount = 0;
 
 	constructor(private editor: EditorCore) {}
 
@@ -106,6 +109,7 @@ export class ProjectManager {
 			version: CURRENT_PROJECT_VERSION,
 		};
 
+		this.stopLoading();
 		this.active = newProject;
 		this.notify();
 
@@ -126,19 +130,35 @@ export class ProjectManager {
 		}
 	}
 
+	private stopLoading(): void {
+		this.loadCount++;
+		this.editor.save.resume();
+	}
+
+	/** Ends early if another project is opened, or this one is left, meanwhile. */
 	async loadProject({ id }: { id: string }): Promise<void> {
+		const load = ++this.loadCount;
+		const isCurrent = () => load === this.loadCount;
 		if (!this.isInitialized) {
 			this.isLoading = true;
 			this.notify();
 		}
 
 		this.editor.save.pause();
-		await this.ensureStorageMigrations();
+		try {
+			await waitForReplacement({ projectId: id });
+			await this.ensureStorageMigrations();
+		} catch (error) {
+			if (isCurrent()) this.editor.save.resume();
+			throw error;
+		}
+		if (!isCurrent()) return;
 		this.editor.media.clearAllAssets();
 		this.editor.scenes.clearScenes();
 
 		try {
 			const result = await storageService.loadProject({ id });
+			if (!isCurrent()) return;
 			if (!result) {
 				throw new Error(`Projeto ${id} não encontrado`);
 			}
@@ -155,9 +175,17 @@ export class ProjectManager {
 				});
 			}
 
-			await this.editor.media.loadProjectMedia({ projectId: id });
-			await removeUnusedOverlays({ editor: this.editor, projectId: id }).catch(
-				(error) => console.warn("Could not remove unused files:", error),
+			await this.editor.media.loadProjectMedia({
+				projectId: id,
+				isWanted: isCurrent,
+			});
+			if (!isCurrent()) return;
+			await removeUnusedOverlays({
+				editor: this.editor,
+				projectId: id,
+				scenes: project.scenes ?? [],
+			}).catch((error) =>
+				console.warn("Could not remove unused files:", error),
 			);
 
 			await loadFonts({
@@ -170,10 +198,10 @@ export class ProjectManager {
 				],
 			});
 
-			if (!project.metadata.thumbnail) {
+			if (isCurrent() && !project.metadata.thumbnail) {
 				try {
 					const didUpdateThumbnail = await this.updateThumbnailFromTimeline();
-					if (didUpdateThumbnail) {
+					if (didUpdateThumbnail && isCurrent()) {
 						await this.saveCurrentProject();
 					}
 				} catch (error) {
@@ -186,7 +214,7 @@ export class ProjectManager {
 		} finally {
 			this.isLoading = false;
 			this.notify();
-			this.editor.save.resume();
+			if (isCurrent()) this.editor.save.resume();
 		}
 	}
 
@@ -312,6 +340,7 @@ export class ProjectManager {
 	}
 
 	closeProject(): void {
+		this.stopLoading();
 		this.active = null;
 		// Undoing these in the next project would put this one's clips there
 		this.editor.command.clear();

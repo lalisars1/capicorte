@@ -35,6 +35,7 @@ import {
 	type TransitionRecipe,
 } from "@/transitions/custom/recipe";
 import {
+	keepNewerTransition,
 	loadMyTransitions,
 	saveMyTransition,
 	useMyTransitionsStore,
@@ -239,10 +240,17 @@ function EditorForm({
 
 	const save = async () => {
 		// Takes the same way as one that comes from a file
-		const ready = readRecipe({ ...recipe });
-		if (!ready) return;
+		const edited = readRecipe({ ...recipe });
+		if (!edited) return;
 		setIsSaving(true);
 		try {
+			await loadMyTransitions();
+			const ready = keepNewerTransition({
+				recipe: edited,
+				original,
+				items: useMyTransitionsStore.getState().items,
+				newId: generateUUID(),
+			});
 			if (ready.overlay && overlayFile) {
 				await saveLibraryFile({
 					fileId: ready.overlay.fileId,
@@ -251,7 +259,10 @@ function EditorForm({
 			}
 			await saveMyTransition({ recipe: ready });
 			toast.success("Transição salva", {
-				description: `"${ready.name}" está em Minhas transições`,
+				description:
+					ready.id === edited.id
+						? `"${ready.name}" está em Minhas transições`
+						: `A de Minhas transições tinha mudado e continua lá. Esta foi salva como "${ready.name}"`,
 			});
 			onSaved(ready);
 		} catch (error) {

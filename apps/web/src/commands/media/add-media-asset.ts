@@ -16,7 +16,6 @@ import { UpdateProjectSettingsCommand } from "@/commands/project";
 
 export class AddMediaAssetCommand extends Command {
 	private assetId: string;
-	private savedAssets: MediaAsset[] | null = null;
 	private createdAsset: MediaAsset | null = null;
 	private previousProjectFps: FrameRate | null = null;
 	private appliedProjectFps: FrameRate | null = null;
@@ -39,15 +38,13 @@ export class AddMediaAssetCommand extends Command {
 
 	execute(): CommandResult | undefined {
 		const editor = EditorCore.getInstance();
-		this.savedAssets = [...editor.media.getAssets()];
-
 		this.createdAsset = {
 			...this.asset,
 			id: this.assetId,
 		};
 
 		editor.media.setAssets({
-			assets: [...this.savedAssets, this.createdAsset],
+			assets: [...editor.media.getAssets(), this.createdAsset],
 		});
 		this.previousProjectFps = editor.project.getActiveOrNull()?.settings.fps ?? null;
 		this.appliedProjectFps = editor.project.ratchetFpsForImportedMedia({
@@ -103,18 +100,19 @@ export class AddMediaAssetCommand extends Command {
 	}
 
 	undo(): void {
-		if (this.savedAssets) {
-			const editor = EditorCore.getInstance();
-			editor.media.setAssets({ assets: this.savedAssets });
-
-			if (this.createdAsset) {
-				storageService
-					.deleteMediaAsset({ projectId: this.projectId, id: this.assetId })
-					.catch((error) => {
-						console.error("Failed to delete media item on undo:", error);
-					});
-			}
-		}
+		if (!this.createdAsset) return;
+		const editor = EditorCore.getInstance();
+		// Others may have come since, such as the file of a transition
+		editor.media.setAssets({
+			assets: editor.media
+				.getAssets()
+				.filter((asset) => asset.id !== this.assetId),
+		});
+		storageService
+			.deleteMediaAsset({ projectId: this.projectId, id: this.assetId })
+			.catch((error) => {
+				console.error("Failed to delete media item on undo:", error);
+			});
 	}
 
 	getAssetId(): string {

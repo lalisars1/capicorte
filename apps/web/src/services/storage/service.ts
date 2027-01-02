@@ -313,17 +313,15 @@ class StorageService {
 		projectId,
 	}: {
 		projectId: string;
-	}): Promise<Array<{ metadata: MediaAssetData; file: File }>> {
+	}): Promise<Array<{ metadata: MediaAssetData; file: File | null }>> {
 		const { mediaMetadataAdapter, mediaAssetsAdapter } =
 			this.getProjectMediaAdapters({ projectId });
-		const records = await Promise.all(
+		return Promise.all(
 			(await mediaMetadataAdapter.getAll()).map(async (metadata) => ({
 				metadata,
+				// Null if it is gone from this computer
 				file: await mediaAssetsAdapter.get(metadata.id),
 			})),
-		);
-		return records.flatMap(({ metadata, file }) =>
-			file ? { metadata, file } : [],
 		);
 	}
 

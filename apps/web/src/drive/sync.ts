@@ -1,4 +1,5 @@
 import { CURRENT_PROJECT_VERSION } from "@/services/storage/migrations";
+import { replaceProject } from "@/project/replacing";
 import { storageService } from "@/services/storage/service";
 import { generateUUID } from "@/utils/id";
 import {
@@ -18,6 +19,7 @@ import {
 	type DriveTransition,
 	parseTransitionFile,
 } from "./transitions";
+import { trackNewProject } from "./unfinished";
 
 /** The marks of the files of the app on the Drive. */
 const KIND = "capicorte";
@@ -111,9 +113,13 @@ function addRecent({
 	recent.set(getRecentKey({ marks, parent }), { file, time: Date.now() });
 }
 
+/** A search may also go on finding these for a while. */
+const trashed = new Set<string>();
+
 /** Another account has other files. */
 export function forgetRecentFiles() {
 	recent.clear();
+	trashed.clear();
 }
 
 let folderQueue: Promise<unknown> = Promise.resolve();
@@ -168,6 +174,7 @@ export async function listDriveProjects(): Promise<DriveProject[]> {
 /**
  * Sends a project, and of its media only what is not there yet. Throws
  * "conflict" if the copy there is not the one that this computer knows.
+ * Returns the names of the media that are neither here nor there any more.
  */
 export async function saveProjectToDrive({
 	projectId,
@@ -175,10 +182,15 @@ export async function saveProjectToDrive({
 	onStart,
 	onProgress,
 	signal,
-}: Transfer & { projectId: string; shouldReplace: boolean }): Promise<void> {
+}: Transfer & { projectId: string; shouldReplace: boolean }): Promise<
+	string[]
+> {
 	const project = await storageService.readProjectRecord({ id: projectId });
 	if (!project) throw new Error("failed: no project");
-	const media = await storageService.readMediaRecords({ projectId });
+	const records = await storageService.readMediaRecords({ projectId });
+	const media = records.flatMap(({ metadata, file }) =>
+		file ? { metadata, file } : [],
+	);
 	const { name } = project.metadata;
 
 	const marks = { [KIND]: "project", projectId };
@@ -201,9 +213,16 @@ export async function saveProjectToDrive({
 	}
 	const parent = folder.id;
 
-	const sent = await driveApi.find({
-		marks: { [KIND]: "media" },
-		parent: folder.id,
+	const sent = (
+		await driveApi.find({ marks: { [KIND]: "media" }, parent: folder.id })
+	).filter(({ id }) => !trashed.has(id));
+	const lost = records.filter(({ file }) => !file);
+	// The copy on the Drive may be the only one left of these
+	const onlyThere = lost.flatMap(({ metadata }) => {
+		const there = sent.find(
+			({ appProperties }) => appProperties?.mediaId === metadata.id,
+		);
+		return there ? { ...metadata, size: Number(there.size) } : [];
 	});
 	const missing = media.filter(
 		({ metadata, file }) =>
@@ -221,10 +240,13 @@ export async function saveProjectToDrive({
 			JSON.stringify(
 				buildPackage({
 					project,
-					media: media.map(({ metadata, file }) => ({
-						...metadata,
-						size: file.size,
-					})),
+					media: [
+						...media.map(({ metadata, file }) => ({
+							...metadata,
+							size: file.size,
+						})),
+						...onlyThere,
+					],
 				}),
 			),
 		],
@@ -275,15 +297,22 @@ export async function saveProjectToDrive({
 	// The project is safe by now, and this is only to keep the Drive tidy
 	try {
 		if (folder.name !== name) await driveApi.rename({ id: folder.id, name });
-		const used = new Set(media.map(({ metadata }) => metadata.id));
+		const used = new Set(records.map(({ metadata }) => metadata.id));
+		const text = JSON.stringify(project);
 		for (const { id, appProperties } of sent) {
-			if (!used.has(appProperties?.mediaId ?? "")) {
-				await driveApi.moveToTrash({ id });
-			}
+			const mediaId = appProperties?.mediaId;
+			// A clip may still want what this computer has lost every trace of
+			if (!mediaId || used.has(mediaId) || text.includes(mediaId)) continue;
+			await driveApi.moveToTrash({ id });
+			trashed.add(id);
+			recent.delete(getRecentKey({ marks: getMediaMarks({ mediaId }), parent }));
 		}
 	} catch (error) {
 		console.warn("Could not tidy up the project on the Drive:", error);
 	}
+	return lost
+		.filter(({ metadata }) => !onlyThere.some(({ id }) => id === metadata.id))
+		.map(({ metadata }) => metadata.name);
 }
 
 /**
@@ -293,13 +322,52 @@ export async function saveProjectToDrive({
 export async function openProjectFromDrive({
 	driveProject,
 	asCopy,
+	isOpen,
+	...transfer
+}: Transfer & {
+	driveProject: DriveProject;
+	asCopy: boolean;
+	/** If the editor has the project of this computer open. */
+	isOpen: () => boolean;
+}): Promise<string> {
+	const projectId = asCopy ? generateUUID() : driveProject.projectId;
+	// The editor would save what it has open over what comes
+	const checkClosed = () => {
+		if (!asCopy && isOpen()) throw new Error("open");
+	};
+	checkClosed();
+	await replaceProject({
+		projectId,
+		run: () =>
+			trackNewProject({
+				projectId,
+				run: () =>
+					bringProject({
+						driveProject,
+						projectId,
+						asCopy,
+						checkClosed,
+						...transfer,
+					}),
+			}),
+	});
+	return projectId;
+}
+
+async function bringProject({
+	driveProject,
+	projectId,
+	asCopy,
+	checkClosed,
 	onStart,
 	onProgress,
 	signal,
 }: Transfer & {
 	driveProject: DriveProject;
+	projectId: string;
 	asCopy: boolean;
-}): Promise<string> {
+	checkClosed: () => void;
+}): Promise<void> {
 	const { data, folder } = driveProject;
 	const text = await (await driveApi.download({ file: data, signal })).text();
 	const { project, media } = parsePackage({
@@ -310,12 +378,12 @@ export async function openProjectFromDrive({
 		marks: { [KIND]: "media" },
 		parent: folder.id,
 	});
-	const projectId = asCopy ? generateUUID() : project.metadata.id;
+	if (project.metadata.id !== driveProject.projectId) throw new Error("broken");
 	const before = await storageService.readMediaRecords({ projectId });
 	const needed = media
 		// A file never changes after it was imported
 		.filter(
-			({ id }) => !before.some(({ metadata }) => metadata.id === id),
+			({ id }) => !before.some(({ metadata, file }) => file && metadata.id === id),
 		)
 		.map((metadata) => {
 			const file = sent.find(
@@ -346,6 +414,7 @@ export async function openProjectFromDrive({
 				}),
 			});
 		}
+		checkClosed();
 		await storageService.writeProjectRecord({
 			project: {
 				...project,
@@ -362,7 +431,7 @@ export async function openProjectFromDrive({
 		}
 		throw error;
 	}
-	if (asCopy) return projectId;
+	if (asCopy) return;
 
 	remember({ projectId, file: data });
 	const used = new Set(media.map(({ id }) => id));
@@ -372,7 +441,6 @@ export async function openProjectFromDrive({
 			.deleteMediaAsset({ projectId, id: metadata.id })
 			.catch(() => {});
 	}
-	return projectId;
 }
 
 /** Of each one only the newest file, in case two computers sent it at once. */

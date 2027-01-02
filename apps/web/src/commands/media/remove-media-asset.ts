@@ -9,7 +9,7 @@ import { hasMediaId } from "@/timeline/element-utils";
 import type { SceneTracks } from "@/timeline";
 
 export class RemoveMediaAssetCommand extends Command {
-	private savedAssets: MediaAsset[] | null = null;
+	private savedIndex = 0;
 	private savedTracks: SceneTracks | null = null;
 	private removedAsset: MediaAsset | null = null;
 
@@ -32,7 +32,7 @@ export class RemoveMediaAssetCommand extends Command {
 		const editor = EditorCore.getInstance();
 		const assets = editor.media.getAssets();
 
-		this.savedAssets = [...assets];
+		this.savedIndex = assets.findIndex((media) => media.id === this.assetId);
 		this.savedTracks = editor.scenes.getActiveScene().tracks;
 
 		this.removedAsset =
@@ -90,17 +90,16 @@ export class RemoveMediaAssetCommand extends Command {
 	undo(): void {
 		const editor = EditorCore.getInstance();
 
-		if (this.savedAssets && this.removedAsset) {
+		if (this.removedAsset) {
 			const restoredAsset: MediaAsset = {
 				...this.removedAsset,
 				url: URL.createObjectURL(this.removedAsset.file),
 			};
 
-			editor.media.setAssets({
-				assets: this.savedAssets.map((a) =>
-					a.id === this.assetId ? restoredAsset : a,
-				),
-			});
+			// Others may have come since, such as the file of a transition
+			const assets = [...editor.media.getAssets()];
+			assets.splice(this.savedIndex, 0, restoredAsset);
+			editor.media.setAssets({ assets });
 
 			storageService
 				.saveMediaAsset({

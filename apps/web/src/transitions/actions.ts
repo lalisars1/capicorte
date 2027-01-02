@@ -7,10 +7,25 @@ import {
 	type TransitionChoice,
 } from "@/transitions";
 import { addOverlayToProject } from "@/transitions/custom/files";
+import type { TransitionRecipe } from "@/transitions/custom/recipe";
 
 export interface TrackCut {
 	trackId: string;
 	cut: ClipCut;
+}
+
+/** What goes in front shows as soon as its file is in the project. */
+export function bringOverlay({
+	editor,
+	recipe,
+}: {
+	editor: EditorCore;
+	recipe: TransitionRecipe | undefined;
+}): void {
+	void addOverlayToProject({ editor, recipe }).catch((error) => {
+		console.error("Could not add the file of a transition:", error);
+		toast.error("Não foi possível pôr o arquivo da transição no projeto");
+	});
 }
 
 export function applyTransition({
@@ -22,11 +37,7 @@ export function applyTransition({
 	editor: EditorCore;
 	targets: TrackCut[];
 }): void {
-	// What goes in front shows as soon as its file is in the project
-	void addOverlayToProject({ editor, recipe }).catch((error) => {
-		console.error("Could not add the file of a transition:", error);
-		toast.error("Não foi possível pôr o arquivo da transição no projeto");
-	});
+	bringOverlay({ editor, recipe });
 	editor.timeline.updateElements({
 		updates: targets.map(({ trackId, cut }) => ({
 			trackId,

@@ -232,6 +232,7 @@ const ERROR_TEXTS: Record<string, string> = {
 	"no-overlay":
 		"A imagem ou o vídeo de uma transição não está neste computador. Edite a transição e escolha o arquivo de novo.",
 	space: "Não há espaço neste computador.",
+	open: "Este projeto está aberto. Saia dele e tente de novo.",
 };
 
 /** The codes come from drive.rs, or from sync.ts. */

@@ -66,6 +66,7 @@ import {
 	toSeconds,
 } from "./describe";
 import { readParamValues, ToolError, ToolInput } from "./input";
+import { isBeingReplaced } from "@/project/replacing";
 import { leaveProject, type Navigate, showProject, waitForEditor } from "./project";
 
 interface ToolContext {
@@ -533,6 +534,11 @@ const tools: Record<string, Tool> = {
 		const id = input.text("project_id");
 		if (editor.project.getActiveOrNull()?.metadata.id === id) {
 			return "Este projeto já está aberto.";
+		}
+		if (isBeingReplaced({ projectId: id })) {
+			throw new ToolError(
+				"Este projeto está vindo do Google Drive agora. Tente de novo quando terminar.",
+			);
 		}
 		await editor.project.loadAllProjects();
 		if (!editor.project.getSavedProjects().some((project) => project.id === id)) {
