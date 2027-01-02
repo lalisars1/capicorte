@@ -80,7 +80,7 @@ const SelectTrigger = React.forwardRef<
 		className={cn(selectTriggerVariants({ variant, size }), className)}
 		{...props}
 	>
-		<div className="flex items-center gap-1.5">
+		<div className="flex min-w-0 items-center gap-1.5 [&>span:last-child]:truncate">
 			{icon && (
 				<span className="text-muted-foreground [&_svg]:size-3.5 shrink-0">
 					{icon}
@@ -89,7 +89,7 @@ const SelectTrigger = React.forwardRef<
 			{children}
 		</div>
 		<SelectPrimitive.Icon asChild>
-			<HugeiconsIcon icon={ArrowDownIcon} className="size-4" />
+			<HugeiconsIcon icon={ArrowDownIcon} className="size-4 shrink-0" />
 		</SelectPrimitive.Icon>
 	</SelectPrimitive.Trigger>
 ));

@@ -63,7 +63,7 @@ function MicrophoneSelect() {
 	}, [loadMicrophones]);
 
 	const systemName = microphones?.find(({ isDefault }) => isDefault)?.name;
-	const isThere = microphones?.some(({ id }) => id === microphoneId);
+	const chosen = microphones?.find(({ id }) => id === microphoneId);
 
 	return (
 		<div className="flex flex-col gap-2">
@@ -74,13 +74,17 @@ function MicrophoneSelect() {
 				</p>
 			) : (
 				<Select
-					value={isThere && microphoneId ? microphoneId : SYSTEM_MICROPHONE}
+					value={chosen?.id ?? SYSTEM_MICROPHONE}
 					disabled={!microphones || status !== "idle"}
 					onValueChange={(value) =>
 						setMicrophone(value === SYSTEM_MICROPHONE ? null : value)
 					}
 				>
-					<SelectTrigger aria-labelledby={labelId} className="w-full">
+					<SelectTrigger
+						aria-labelledby={labelId}
+						className="w-full"
+						title={chosen?.name ?? systemName}
+					>
 						<SelectValue />
 					</SelectTrigger>
 					<SelectContent>
